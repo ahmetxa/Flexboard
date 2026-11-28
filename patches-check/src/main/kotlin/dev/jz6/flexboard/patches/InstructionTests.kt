@@ -72,7 +72,7 @@ internal fun instructionTests() {
 
 // ------------------------------------------------------------------ flag declaration sites
 
-private val FLAG_FACTORY = ImmutableMethodReference("Lnxs;", "a", listOf("Ljava/lang/String;", "Z"), "Lnxp;")
+private val FLAG_FACTORY = ImmutableMethodReference("Lodl;", "a", listOf("Ljava/lang/String;", "Z"), "Lodi;")
 
 private fun name(s: String): Instruction =
     ImmutableInstruction21c(Opcode.CONST_STRING, 0, ImmutableStringReference(s))
