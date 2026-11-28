@@ -10,7 +10,7 @@ import dev.jz6.flexboard.patches.shared.basePatch
  * ## How this patch went native
  *
  * This used to splice the three buttons into the split method's list — the patch that hooked
- * `Lmlh;->C(Ljava/util/List;)V` (the bar-vs-overflow split) and added our access points in
+ * `Lmpq;->E(Ljava/util/List;)V` (the bar-vs-overflow split) and added our access points in
  * front of the list at entry. Visually right; persistent never. `Customize` writes the toolbar
  * order back from what it sees in the registered-provider list, which is the `ArrayMap` on the
  * bar controller — ours weren't in it, so any drag-through-customize was forgotten the moment
@@ -21,7 +21,7 @@ import dev.jz6.flexboard.patches.shared.basePatch
  *
  *  - its id sits in an allowed set (a `string-array` the order manager reads on startup), and
  *  - its definition (icon/label/action) sits in the controller's registry at
- *    `Lmlh;->g(mic, true)` time.
+ *    `Lmpq;->g(mic, true)` time.
  *
  * The three below use Flexboard-minted ids in the widened allowed set. Customize sees them
  * natively, the pref-write keeps their
@@ -109,22 +109,22 @@ private const val TEXT_ACTION_CTOR = "Ldev/jz6/flexboard/extension/textaction/Te
 private val BUTTONS = listOf(
     NativeToolbarButton(
         id = SELECT_ALL_ID,
-        icon = "0x7f080218",
-        labelRes = "0x7f140576",
+        icon = "0x7f080202",
+        labelRes = "0x7f1404fb",
         actionCtor = TEXT_ACTION_CTOR,
         actionArgs = listOf(TEXT_ACTION_SELECT_ALL),
     ),
     NativeToolbarButton(
         id = COPY_ID,
-        icon = "0x7f080214",
-        labelRes = "0x7f140560",
+        icon = "0x7f0801fe",
+        labelRes = "0x7f1404e5",
         actionCtor = TEXT_ACTION_CTOR,
         actionArgs = listOf(TEXT_ACTION_COPY),
     ),
     NativeToolbarButton(
         id = PASTE_ID,
-        icon = "0x7f080217",
-        labelRes = "0x7f140570",
+        icon = "0x7f080201",
+        labelRes = "0x7f1404f5",
         actionCtor = TEXT_ACTION_CTOR,
         actionArgs = listOf(TEXT_ACTION_PASTE),
     ),

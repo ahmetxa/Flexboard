@@ -258,7 +258,7 @@ internal sealed interface FieldLookup {
  * resolves a field reference.
  *
  * Both kinds, because a descriptor does not say which it is and the emitters read both: `sget-object
- * Lpmy;->c:Lpmy;` is an enum constant, and enum constants are static. Searching only
+ * Lpuc;->c:Lpuc;` is an enum constant, and enum constants are static. Searching only
  * `instanceFields` made [checkFieldExists] reject every `sget` this project emits — a patch that
  * throws before writing an instruction, which Morphe catches and continues past, shipping a build
  * with the feature quietly missing.

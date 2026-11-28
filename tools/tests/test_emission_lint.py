@@ -115,7 +115,7 @@ class Rules(unittest.TestCase):
 
     def test_a_field_descriptor_colon_is_not_a_label(self):
         # Rejecting these is what pushed authors toward composing payloads out of reach entirely.
-        payload = "    iget-object v0, p0, Lqhy;->a:Landroid/content/Context;"
+        payload = "    iget-object v0, p0, Lqpn;->a:Landroid/content/Context;"
         self.assertEqual(self.lint(payload, labeled=False), [])
 
 

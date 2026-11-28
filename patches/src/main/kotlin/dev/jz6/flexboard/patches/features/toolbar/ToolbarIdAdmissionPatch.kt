@@ -8,7 +8,7 @@ import dev.jz6.flexboard.patches.shared.basePatch
 /**
  * Widens Gboard's toolbar allowed-id set with Flexboard's button ids.
  *
- * Gboard reads exactly one resource — the string array at `0x7f0300dc` — into the immutable id
+ * Gboard reads exactly one resource — the string array at `0x7f0300d9` — into the immutable id
  * set both halves of admission consult: the bar controller folds newly-registered ids into the
  * shown list only if the set contains them (`Lmlh.g`), and the saved order keeps only ids the
  * set contains on read (`Lmjv.c`). Everything about reorder and persistence stays stock because
@@ -43,7 +43,7 @@ private const val ADMITTED_IDS = "values/flexboard_toolbar_slots.xml"
 /**
  * The member of the allowed set that cannot be renamed: values inside the array are plain text
  * like `editor_info`, which R8 cannot touch — unlike the array's own name, which is obfuscated
- * per build (and is named `array_0x7f0300dc` only in decoded output). Locate the array by its
+ * per build (and is named `array_0x7f0300d9` only in decoded output). Locate the array by its
  * contents, always.
  */
 private const val SENTINEL_ID = "editor_info"

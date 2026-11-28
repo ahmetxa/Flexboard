@@ -14,7 +14,7 @@ keyboard that will not open. That shipped twice.
 
 The rejection this catches: a register holding one type on one path into a block and an unrelated
 type on another, where the block then uses it as a specific type. `2.5.0-dev.0` branched to a block
-that does `iget-object v13, v3, Lpvi;->B:…` while our path had just made `v3` a `Lpmy;`.
+that does `iget-object v13, v3, Lpvi;->B:…` while our path had just made `v3` a `Lpuc;`.
 
 ## What it is, and what it is not
 
@@ -170,7 +170,7 @@ class Hierarchy:
 
         Leaving the dex mid-walk is only unknowable when the *target* is also outside it. If the
         target is an app class that is present, then walking `value` to a framework superclass
-        without meeting it **proves** the answer is no — a `Lpmy;` whose chain runs out at
+        without meeting it **proves** the answer is no — a `Lpuc;` whose chain runs out at
         `Ljava/lang/Enum;` cannot be an `Lpvi;`.
 
         Getting that backwards made the first version of this file return True for exactly that
@@ -484,7 +484,7 @@ def check_method(ins, register_count, parameters, hierarchy, switch_targets=None
                     demands.append((regs[0], m.group(2)))
                 # Arguments, which the first version of this ignored entirely. Emissions here
                 # hardcode invoke shapes, and this project has shipped four wrong ones; handing a
-                # Lpmy; to a parameter declared Landroid/content/Context; is the same class of
+                # Lpuc; to a parameter declared Landroid/content/Context; is the same class of
                 # load-time rejection as the receiver case and was invisible.
                 for register, declared in zip(regs[1:] if instance else regs,
                                               _parameter_slots(m.group(4))):

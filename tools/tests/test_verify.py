@@ -59,7 +59,7 @@ class Assignability(unittest.TestCase):
     def test_a_chain_leaving_the_dex_cannot_reach_a_known_target(self):
         """The bug that made the first version of this file miss the shipped crash.
 
-        `Lpmy;` extends `Ljava/lang/Enum;`, which is not in the APK. Bailing out with "unknowable"
+        `Lpuc;` extends `Ljava/lang/Enum;`, which is not in the APK. Bailing out with "unknowable"
         there is wrong: the target `Lpvi;` *is* in the APK, so walking off the end without meeting
         it proves the answer is no. Returning True merged the two types instead of conflicting
         them, and the check stayed silent on a keyboard that would not open.
@@ -116,7 +116,7 @@ class MergeDetection(unittest.TestCase):
     """`check_method(ins, registers, parameters, hierarchy)`."""
 
     def setUp(self):
-        self.h = FakeHierarchy({"Lpvi;": None, "Lpmy;": None})
+        self.h = FakeHierarchy({"Lpvi;": None, "Lpuc;": None})
 
     def test_the_shipped_bug(self):
         """Two paths into a block, one supplying the wrong type, and the block dereferences it."""
@@ -125,7 +125,7 @@ class MergeDetection(unittest.TestCase):
         # is deliberately never reported.
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),        # our path: v3 is a Lpmy;
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),        # our path: v3 is a Lpuc;
             goto(5),
             ("move-object", "v3, v7"),                    # stock path: v3 is the Lpvi;
             ("nop", ""),
@@ -140,7 +140,7 @@ class MergeDetection(unittest.TestCase):
     def test_primitive_field_still_demands_a_typed_owner(self):
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("move-object", "v3, v7"),
             ("iget", "v1, v3, Lpvi;->count:I"),
@@ -152,7 +152,7 @@ class MergeDetection(unittest.TestCase):
     def test_unmodelled_destination_write_kills_old_conflict(self):
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("move-object", "v3, v7"),
             ("aget-object", "v3, v0, v1"),  # a new reference replaces both incoming types
@@ -165,7 +165,7 @@ class MergeDetection(unittest.TestCase):
         # The same shape with the handover the emission should have made.
         ins = stream(
             if_eqz(0, 4),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             ("move-object", "v3, v7"),                    # hand the pointer over before branching
             goto(5),
             ("move-object", "v3, v7"),
@@ -178,7 +178,7 @@ class MergeDetection(unittest.TestCase):
         # Merging unrelated types into a dead register is legal and common.
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("move-object", "v3, v7"),
             ("return-void", ""),
@@ -193,7 +193,7 @@ class MergeDetection(unittest.TestCase):
         """
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("nop", ""),
             ("iget-object", "v1, v3, Lpvi;->B:Lwzc;"),
@@ -203,7 +203,7 @@ class MergeDetection(unittest.TestCase):
 
     def test_a_straight_line_method_is_never_reported(self):
         ins = stream(
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             ("return-void", ""),
         )
         self.assertEqual(V.check_method(ins, 8, ["Lpvi;"], self.h), [])
@@ -211,7 +211,7 @@ class MergeDetection(unittest.TestCase):
     def test_an_invoke_receiver_is_a_use_site(self):
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(5),
             ("move-object", "v3, v7"),
             ("nop", ""),
@@ -225,7 +225,7 @@ class MergeDetection(unittest.TestCase):
             ("packed-switch", "v0, -> 6"),
             ("move-object", "v3, v7"),
             goto(5),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(5),
             ("iget-object", "v1, v3, Lpvi;->B:Lwzc;"),
             ("payload", "6 units"),
@@ -245,12 +245,12 @@ class InvokeArguments(unittest.TestCase):
     """Arguments, not just the receiver — the bug class this project keeps writing."""
 
     def setUp(self):
-        self.h = FakeHierarchy({"Lpvi;": None, "Lpmy;": None})
+        self.h = FakeHierarchy({"Lpvi;": None, "Lpuc;": None})
 
     def test_a_conflicting_argument_is_reported(self):
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("move-object", "v3, v7"),
             ("invoke-static", "{v3}, Lfoo;->bar(Lpvi;)V"),
@@ -264,7 +264,7 @@ class InvokeArguments(unittest.TestCase):
         # The lattice models references; claiming a type for an int would invent findings.
         ins = stream(
             if_eqz(0, 3),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             goto(4),
             ("move-object", "v3, v7"),
             ("invoke-static", "{v3}, Lfoo;->bar(I)V"),
@@ -281,7 +281,7 @@ class InvokeArguments(unittest.TestCase):
     def test_invoke_static_has_no_receiver_slot(self):
         # Treating arg0 as a receiver on a static call shifts every argument by one.
         ins = stream(
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             ("invoke-static", "{v3}, Lfoo;->bar(Lpvi;)V"),
             ("return-void", ""),
         )
@@ -294,7 +294,7 @@ class CatchHandlers(unittest.TestCase):
     """ART merges register state at handler entries too."""
 
     def setUp(self):
-        self.h = FakeHierarchy({"Lpvi;": None, "Lpmy;": None})
+        self.h = FakeHierarchy({"Lpvi;": None, "Lpuc;": None})
 
     def test_handler_entries_are_a_fallback_for_synthetic_streams(self):
         ins = stream(
@@ -312,7 +312,7 @@ class CatchHandlers(unittest.TestCase):
     def test_a_conflict_reaching_a_handler_is_visible(self):
         ins = stream(
             if_eqz(0, 4),
-            ("sget-object", "v3, Lpmy;->c:Lpmy;"),
+            ("sget-object", "v3, Lpuc;->c:Lpuc;"),
             ("invoke-static", "{}, Lfoo;->couldThrow()V"),
             goto(6),
             ("move-object", "v3, v7"),
@@ -457,14 +457,14 @@ class Access(unittest.TestCase):
 
     def test_protected_reaches_a_subclass_in_another_package(self):
         access = fake_access({
-            "Lbase/Handler;": (PUBLIC, None, [], {"p:Lpvo;": PROTECTED}, {}),
+            "Lbase/Handler;": (PUBLIC, None, [], {"p:Lqcq;": PROTECTED}, {}),
             "Lother/Scrub;": (PUBLIC, "Lbase/Handler;", [], {}, {}),
             "Lother/Stranger;": (PUBLIC, None, [], {}, {}),
         })
-        rows = [(0, "iget-object", "v1, v0, Lother/Scrub;->p:Lpvo;")]
+        rows = [(0, "iget-object", "v1, v0, Lother/Scrub;->p:Lqcq;")]
         self.assertEqual(self.flagged(access, rows, host="Lother/Scrub;"), [],
                          "inherited and protected, which is how the stock scrub reads its route")
-        rows = [(0, "iget-object", "v1, v0, Lbase/Handler;->p:Lpvo;")]
+        rows = [(0, "iget-object", "v1, v0, Lbase/Handler;->p:Lqcq;")]
         self.assertEqual(self.flagged(access, rows, host="Lother/Stranger;"), [0])
 
     def test_an_inherited_member_is_judged_where_it_is_declared(self):

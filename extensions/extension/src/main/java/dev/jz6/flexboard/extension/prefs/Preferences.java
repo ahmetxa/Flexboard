@@ -12,7 +12,7 @@ import android.content.SharedPreferences;
  * sync. That only works if both sides open the same file, and the file is not the obvious one.
  *
  * <p><b>Getting this wrong is why every slider did nothing until {@code v0.1.0-dev.7}</b> — the
- * name was right and the file was the wrong one. Gboard's store ({@code Lqhy;}) is constructed with
+ * name was right and the file was the wrong one. Gboard's store ({@code Lqpn;}) is constructed with
  * a null name, which resolves to {@code PreferenceManager.getDefaultSharedPreferences}, and it does
  * this first:
  *

@@ -33,7 +33,7 @@ internal const val ABSTRACT_IME = "Lcom/google/android/libraries/inputmethod/ime
 /**
  * Gboard's undo slot: one deleted `CharSequence` and nothing more.
  *
- * The scrub delete already writes it. `SCRUB_DELETE_FINISH` calls `Lomu;->a(I)`, which performs the
+ * The scrub delete already writes it. `SCRUB_DELETE_FINISH` calls `Loto;->a(I)`, which performs the
  * deletion and returns the removed text, and the handler stores that text here. So the text a swipe
  * removed is sitting in this slot by the time the finger lifts, with no help from Flexboard.
  *
@@ -89,7 +89,7 @@ internal const val OPTIONAL_GET = "$OPTIONAL->get()Ljava/lang/Object;"
  * only through a `packed-switch` — and switch keys never appear in the instruction stream. See the
  * note in `tools/apk/README.md`.
  */
-internal const val SCRUB_STATE_TAKE_TEXT = "Lomu;->a(I)Ljava/lang/CharSequence;"
+internal const val SCRUB_STATE_TAKE_TEXT = "Loto;->a(I)Ljava/lang/CharSequence;"
 
 /**
  * `LatinIme.handleEvent`. 1,544 instructions and 34 registers — by a distance the largest method
@@ -102,6 +102,6 @@ internal const val SCRUB_STATE_TAKE_TEXT = "Lomu;->a(I)Ljava/lang/CharSequence;"
 internal fun latinImeHandleEventFingerprint() = Fingerprint(
     definingClass = LATIN_IME,
     name = "q",
-    parameters = listOf("Lnur;"),
+    parameters = listOf("Loak;"),
     returnType = "Z",
 )

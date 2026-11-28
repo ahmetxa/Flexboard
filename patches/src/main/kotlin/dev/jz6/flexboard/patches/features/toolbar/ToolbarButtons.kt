@@ -15,7 +15,7 @@ import app.morphe.patcher.patch.BytecodePatchContext
  * ## What makes this "native"
  *
  * The access-point id has to be in the allowed set — Flexboard mints its own and widens the `res/array/…` id
- * `0x7f0300dc`, read once at startup into the order manager. Any other string is dropped by the
+ * `0x7f0300d9`, read once at startup into the order manager. Any other string is dropped by the
  * read filter before the customize UI ever writes the order back, so a button keyed on it can
  * be dragged but never persisted.
  *
@@ -36,12 +36,12 @@ internal data class NativeToolbarButton(
     /** The access-point id the button is registered under. Must be in the allowed-set. */
     val id: String,
     /**
-     * The drawable resource id, as an smali-readable hex literal (e.g. `"0x7f080218"`). Pick one
+     * The drawable resource id, as an smali-readable hex literal (e.g. `"0x7f080202"`). Pick one
      * Gboard bundles — `tools/apk/glyphs.py` finds unused Material shapes.
      */
     val icon: String,
     /**
-     * The label as a Gboard string-resource hex id, e.g. `"0x7f140576"`. Mutually exclusive with
+     * The label as a Gboard string-resource hex id, e.g. `"0x7f1404fb"`. Mutually exclusive with
      * [labelLiteral]; a resource is preferable because it gets translated for free.
      */
     val labelRes: String? = null,
@@ -167,17 +167,15 @@ private fun NativeToolbarButton.toSmali(
             iput-object v1, v0, ${builder.labelField}
         """.trimIndent()
 
-    val descSetters = if (effectiveContentDescriptionRes != null)
-        """
-            const v1, $effectiveContentDescriptionRes
+    // Gboard 18.6's builder takes a description only as a resource id: there is no String field
+    // beside it to write a literal into. Without a resource the description is zero, which is what
+    // a hotkey passes too, and TalkBack falls back to the label.
+    check(contentDescriptionLiteral == null) {
+        "$id sets contentDescriptionLiteral, which the 18.6 builder cannot carry; use contentDescriptionRes"
+    }
+    val descSetters = """
+            const v1, ${effectiveContentDescriptionRes ?: "0x0"}
             invoke-virtual { v0, v1 }, ${builder.setContentDescription}
-        """.trimIndent()
-    else
-        """
-            const/4 v1, 0x0
-            invoke-virtual { v0, v1 }, ${builder.setContentDescription}
-            const-string v1, "$effectiveContentDescriptionLiteral"
-            iput-object v1, v0, ${builder.contentDescriptionField}
         """.trimIndent()
 
     // v1: the Runnable instance. v2 (scratch, only when an ordinal is passed): the Int load.

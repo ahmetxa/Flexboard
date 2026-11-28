@@ -29,24 +29,24 @@ private const val SCRUB_HANDLER =
     "Lcom/google/android/libraries/inputmethod/motioneventhandler/scrubmove/ScrubMotionEventHandler;"
 
 /** The handler's route to its manager, and the takeover the scrub uses for its own swipes. */
-private const val HANDLER_ROUTE_FIELD = "$SCRUB_HANDLER->p:Lpvo;"
-private const val TAKE_OVER = "Lpvo;->m()V"
+private const val HANDLER_ROUTE_FIELD = "$SCRUB_HANDLER->p:Lqcq;"
+private const val TAKE_OVER = "Lqcq;->n()V"
 
 /** How the scrub sends an IME event: the same route call it uses for its own word deletes. */
-private const val SEND_EVENT = "Lpvo;->n(Lnur;)V"
+private const val SEND_EVENT = "Lqcq;->o(Loak;)V"
 
 /**
  * The revert request, built the way Gboard's own revert code builds its undo event:
  * `Lnur.d(new Lpnu(code, null, null, 0x7fffffff))`. That gives a synthetic event (source 1), so the
  * input dispatcher neither rewrites its meta state nor treats it as a keystroke.
  */
-private const val KEY_DATA = "Lpnu;"
-private const val KEY_DATA_CTOR = "$KEY_DATA-><init>(ILpnt;Ljava/lang/Object;I)V"
-private const val EVENT_FROM_KEY_DATA = "Lnur;->d(Lpnu;)Lnur;"
+private const val KEY_DATA = "Lpva;"
+private const val KEY_DATA_CTOR = "$KEY_DATA-><init>(ILpuz;Ljava/lang/Object;I)V"
+private const val EVENT_FROM_KEY_DATA = "Loak;->d(Lpva;)Loak;"
 private const val EVENT_PRIORITY = 0x7fffffff
 
 /** Stamped like the scrub's own events, so the decoder request carries the swipe's time. */
-private const val EVENT_TIME_FIELD = "Lnur;->j:J"
+private const val EVENT_TIME_FIELD = "Loak;->j:J"
 private const val MOTION_EVENT_TIME = "Landroid/view/MotionEvent;->getEventTime()J"
 
 /**
@@ -79,7 +79,7 @@ private const val REPORT = "flexboard_swipe_up_report"
  * Every event reaching `ScrubMotionEventHandler->g` is first offered to `SwipeUp.decide`:
  *
  *  - **pass**: stock `g`, untouched.
- *  - **claim**: call `Lpvo;->m()` — the takeover the scrub makes for its own swipes — then read back
+ *  - **claim**: call `Lqcq;->m()` — the takeover the scrub makes for its own swipes — then read back
  *    the gesture's owner and report whether it is this handler. If it is, send a
  *    [REVERT_AUTO_CORRECTION] event through the same route, then skip to the end of `g`.
  *  - **swallow**: the gesture is already ours; skip to the end of `g`.

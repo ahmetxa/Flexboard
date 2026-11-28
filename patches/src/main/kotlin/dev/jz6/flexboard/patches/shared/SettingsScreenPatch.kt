@@ -32,7 +32,7 @@ import org.w3c.dom.Document
  *
  * A fragment-lifecycle hook inside Gboard installs a `PreferenceDataStore` bridge onto every
  * hosted preference fragment, so the sliders in `res/xml/flexboard_settings.xml` persist straight
- * into `Lqhy;` — the store the swipe patches already read mid-gesture. The whole
+ * into `Lqpn;` — the store the swipe patches already read mid-gesture. The whole
  * extension-side storage-mirror (custom Activity, custom seek bars, context surgery to find the
  * device-protected file) is gone.
  *

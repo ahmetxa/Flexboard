@@ -57,7 +57,6 @@ internal data class AccessPointBuilder(
      * directly, into a field derived rather than named.
      */
     val labelField: String,
-    val contentDescriptionField: String,
 )
 
 /** One of the builder's resource-id setters, and what it writes. */
@@ -72,9 +71,9 @@ internal data class BuilderProperty(
 // The seed
 // -------------------------------------------------------------------------------------------
 
-private const val SEED_ICON = 0x7f080546L
-private const val SEED_LABEL = 0x7f140720L
-private const val SEED_CONTENT_DESCRIPTION = 0x7f141218L
+private const val SEED_ICON = 0x7f08052eL
+private const val SEED_LABEL = 0x7f14068eL
+private const val SEED_CONTENT_DESCRIPTION = 0x7f14110aL
 
 /** The generated builder's own names for the properties it refuses to build without. */
 private const val PROPERTY_ICON = " icon"
@@ -210,26 +209,18 @@ internal fun BytecodePatchContext.resolveAccessPointBuilder(): AccessPointBuilde
     }
 
     val label = property(PROPERTY_LABEL)
-    val contentDescription = property(PROPERTY_CONTENT_DESCRIPTION)
     val labelField = literalFieldFor(PROPERTY_LABEL, label)
-    val contentDescriptionField =
-        literalFieldFor(PROPERTY_CONTENT_DESCRIPTION, contentDescription)
-    check(labelField != contentDescriptionField) {
-        "The label and content description resolved to the same literal field ($labelField), so " +
-            "one of the two resource-id fields is not being read where this expects it"
-    }
 
     return AccessPointBuilder(
         newBuilder = "${factory.definingClass}->${factory.name}()$builderType",
         setId = setId.toDescriptor(),
         setIcon = property(PROPERTY_ICON).setter,
         setLabel = label.setter,
-        setContentDescription = contentDescription.setter,
+        setContentDescription = property(PROPERTY_CONTENT_DESCRIPTION).setter,
         setAction = soleBuilderMethod("(Ljava/lang/Runnable;)V", "Runnable action setter")
             .toDescriptor(),
         build = build.toDescriptor(),
         labelField = labelField,
-        contentDescriptionField = contentDescriptionField,
     )
 }
 

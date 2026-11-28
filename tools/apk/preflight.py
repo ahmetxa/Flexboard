@@ -57,7 +57,7 @@ ABSTRACT_HANDLER = ('Lcom/google/android/libraries/inputmethod/motioneventhandle
 KEYBOARD_VIEW = 'Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;'
 LATIN_IME = 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;'
 ABSTRACT_IME = 'Lcom/google/android/libraries/inputmethod/ime/AbstractIme;'
-LATIN_APP = 'Lcom/google/android/apps/inputmethod/latin/LatinApp;'
+LATIN_APP = 'Lmxa;'
 ACCESS_POINTS_BAR = ('Lcom/google/android/libraries/inputmethod/accesspoint/widget/'
                      'AccessPointsBar;')
 CONTEXT = 'Landroid/content/Context;'
@@ -71,46 +71,46 @@ RECOMMIT_RE = re.compile(
 
 # Gboard 18.0.3.954559732-release-arm64-v8a.
 BINDINGS = {
-    'store': 'Lqhy;',
-    'config': 'Lpvs;',
-    'delegate': 'Lpvo;',
-    'event': 'Lnur;',
-    'scrub_state': 'Lomu;',
+    'store': 'Lqpn;',
+    'config': 'Lqcu;',
+    'delegate': 'Lqcq;',
+    'event': 'Loak;',
+    'scrub_state': 'Loto;',
     'undo_slot': 'Lqyc;',
     'committable': 'Lojt;',
     'sigcheck': 'Lrpv;',
     'sigcheck_runner': 'Lmm;',
-    'toolbar_module': 'Lmln;',
-    'bar_controller': 'Lmlh;',
-    'toolbar_module_base': 'Lnvd;',
+    'toolbar_module': 'Lmpw;',
+    'bar_controller': 'Lmpq;',
+    'toolbar_module_base': 'Loaw;',
     # The factory every boolean Phenotype flag is built through. Hidden Features finds each
     # flag's holder class by carrying the flag's name string rather than naming the class, so the
     # holders need no bindings -- Ljpf; had one and no longer does. Names move every build; the
     # strings inside are what R8 cannot move.
-    'flag_store': 'Lnxs;',
+    'flag_store': 'Lodl;',
     # Letters that used to sit inline in the check bodies below, where the module docstring's
     # "edit BINDINGS and the register counts; everything else is structural and should carry
     # over untouched" was a promise this file did not keep. They fail loudly rather than
     # silently, but a maintainer following the documented bump procedure would not have touched
     # any of them.
-    'start_key_holder': 'Lpnu;',          # holds the start keycode the scrub engine compares
-    'key_selector': 'Lpmy;',              # the sget-object the start-key read goes through
-    'key_data': 'Lpnu;',                  # key data; the scrub engine calls the same class start_key_holder
-    'key_data_arg': 'Lpnt;',              # its second ctor argument, passed null here
-    'ime_event': 'Lnur;',                 # the IME event wrapper a key-data becomes
-    'flag_box': 'Lnxp;',                  # boxed phenotype flag read by the scrub gate
-    'access_point_map': 'Lays;',          # the map the toolbar register call writes into
-    'immutable_set': 'Lvxe;',             # the allowed-set the order helper stores
+    'start_key_holder': 'Lpva;',          # holds the start keycode the scrub engine compares
+    'key_selector': 'Lpuc;',              # the sget-object the start-key read goes through
+    'key_data': 'Lpva;',                  # key data; the scrub engine calls the same class start_key_holder
+    'key_data_arg': 'Lpuz;',              # its second ctor argument, passed null here
+    'ime_event': 'Loak;',                 # the IME event wrapper a key-data becomes
+    'flag_box': 'Lodi;',                  # boxed phenotype flag read by the scrub gate
+    'access_point_map': 'Lazo;',          # the map the toolbar register call writes into
+    'immutable_set': 'Lwim;',             # the allowed-set the order helper stores
     'ime_base': 'Lad;',                   # expected in the settings-fragment superclass chain
     'fragment_host': 'Lbhp;',             # declares the K( transaction the settings row uses
     'fragment_args': 'Lcdm;',             # f(Bundle)V, the argument sink for the hosted screen
 }
 
 EXPECTED = {
-    'dispatcher_name': 'q',              # LatinIme's event dispatcher
-    'dispatcher_registers': 34,
+    'dispatcher_name': 'p',              # LatinIme's event dispatcher
+    'dispatcher_registers': 36,
     'suppressed_field': 'O',             # AbstractIme's suppression flag
-    'store_singleton': 'I',              # Lqhy;->I(Context)Lqhy;
+    'store_singleton': 'I',              # Lqpn;->I(Context)Lqpn;
     'handler_context_field': 'o',
     'undo_slot_field': 'y',
     'recommit': 'Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->t(Lojt;Z)V',
@@ -118,7 +118,7 @@ EXPECTED = {
     'slot_field': 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;->y:Lqyc;',
     'slot_available': 'Lqyc;->d()Z',
     'slot_clear': 'Lqyc;->c()V',
-    'get_int': 'Lqhy;->b(Ljava/lang/String;I)I',
+    'get_int': 'Lqpn;->b(Ljava/lang/String;I)I',
     # Toolbar capacity. Both immediates the Bigger Toolbar patch rewrites, pinned at their stock
     # values: if either has moved, the patch would either raise nothing or discard a capacity
     # Gboard now ships of its own.
@@ -141,28 +141,28 @@ EXPECTED = {
     'toolbar_stock_ceiling': 8,
     'scrub_g_registers': 13,
     'scrub_r_registers': 13,
-    'engine_ctor_registers': 11,
-    'apply_preferences_registers': 13,
+    'engine_ctor_registers': 10,
+    'apply_preferences_registers': 2,
     'apply_preferences_ins': 2,
     # Gboard preference ids and the keys they name. A key *is* the string resource's value --
-    # `Lqhy;` resolves an id through PreferenceKeyCache, which is Resources.getString behind a
+    # `Lqpn;` resolves an id through PreferenceKeyCache, which is Resources.getString behind a
     # cache -- so the extension writes these by calling getString(id) itself.
     #
     # These were pinned in Kotlin for several releases with nothing checking them: a renumbering
     # would have silently written a preference nobody meant, and the swipe gesture would have
     # stopped attaching with no diagnostic anywhere.
     'gboard_preference_keys': [
-        (0x7f140a1f, 'enable_scrub_delete'),
-        (0x7f140a05, 'enable_gesture_input'),
-        (0x7f140a01, 'pref_enable_flick_symbols'),
+        (0x7f140951, 'enable_scrub_delete'),
+        (0x7f140935, 'enable_gesture_input'),
+        (0x7f140931, 'pref_enable_flick_symbols'),
         # Used once to clean up the obsolete "0.6" value left by older Flexboard builds.
-        (0x7f140ad3, 'keyboard_slide_sensitivity_ratio'),
-        (0x7f140a21, 'enable_secondary_digits'),
-        (0x7f1409c0, 'block_offensive_words'),
-        (0x7f140b6f, 'show_suggestions'),
-        (0x7f140b6e, 'show_suggestion_strip'),
-        (0x7f140a07, 'pref_key_enable_grammar_checker'),
-        (0x7f140a28, 'enable_smart_reply'),
+        (0x7f1409e6, 'keyboard_slide_sensitivity_ratio'),
+        (0x7f140953, 'enable_secondary_digits'),
+        (0x7f1408eb, 'block_offensive_words'),
+        (0x7f140a77, 'show_suggestions'),
+        (0x7f140a76, 'show_suggestion_strip'),
+        (0x7f140937, 'pref_key_enable_grammar_checker'),
+        (0x7f14095a, 'enable_smart_reply'),
     ],
     'sigcheck_runner_registers': 18,
     'undo_scratch': [2, 3],
@@ -173,26 +173,26 @@ EXPECTED = {
     # The bar-controller's constructor is the hook site, so its register count is pinned. A bump
     # moves it and the insertion would write past the locals, which is invisible until the phone
     # verifies. Currently 13 on Gboard 18.0.3.
-    'native_controller_init_registers': 13,
+    'native_controller_init_registers': 11,
     # The ARSC string-array listing what the toolbar accepts. The id has to be in this array or
     # the read filter drops the persisted order's mention of the button, which is the whole point
     # of native registration.
-    'native_allowed_array': 0x7f0300dc,
+    'native_allowed_array': 0x7f0300d9,
     # The widening feature (docs/toolbar-access-points.md) splices flexboard_* ids into this
     # array in res/values — its size is the cheap whole-content canary, and the <init> that
     # reads it exactly once into the allowed-id set is the dex seam the splice relies on.
-    'native_allowed_array_size': 43,
+    'native_allowed_array_size': 44,
     # Lmku.<init>: getResources().getStringArray(id) -> Lvxe.o(array) -> iput allowed set.
     # The 43-entry array's one construction site; a bump that moves the read elsewhere or reads
     # it twice changes the fold/filter semantics the widening design depends on.
-    'order_helper_init': 'Lmku;-><init>(Landroid/content/Context;Lmxf;)V',
-    'order_helper_init_registers': 7,
+    'order_helper_init': 'Lmpb;-><init>(Landroid/content/Context;Lnbt;)V',
+    'order_helper_init_registers': 9,
     # The per-open refresh seam: the toolbar module's start-input method (fn — its obfuscated
     # name is R8-moved every build; the descriptor is what it anchors on), its register count,
     # and the tail return placement the refresh insertion depends on.
     'toolbar_refresh_method':
-        'Lmln;->fn(Loru;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Lnve;)Z',
-    'toolbar_refresh_registers': 14,
+        'Lmpw;->fw(Loyq;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Loax;)Z',
+    'toolbar_refresh_registers': 8,
     # The hotkey default icons live by name now: the picker grid is the Flexboard vector pack
     # through getIdentifier, so the id table this used to pin has no consumer left and its
     # false alarms on a renumbering would guard nothing.
@@ -200,15 +200,15 @@ EXPECTED = {
     # The three resource ids Gboard's text-editing access-point seed uses together. The patch finds
     # the seed by them and then reads the builder's setters out of it by the value each is handed,
     # because five setters share the signature (I)V and naming one would be a bet on R8's letters.
-    'buttons_seed_literals': [0x7f080546, 0x7f140720, 0x7f141218],
+    'buttons_seed_literals': [0x7f08052e, 0x7f14068e, 0x7f14110a],
     # Every button's label and icon, with the path signature the icon was found by. The labels are
     # Gboard's own strings, already translated; the icons are Material's, which Gboard bundles and
     # never draws -- its text editing panel spells all three out in words with no icon at all.
     # Neither has a dex anchor, so both need the resource table. Found with tools/apk/glyphs.py.
     'buttons_resources': [
-        ('Select all', 0x7f140576, 0x7f080218, 'M9,9h6v6L9,15L9,9z'),
-        ('Copy', 0x7f140560, 0x7f080214, 'M19,21L8,21L8,7h11v14z'),
-        ('Paste', 0x7f140570, 0x7f080217, 'M19,20L5,20L5,4h2v3h10L17,4h2v16z'),
+        ('Select all', 0x7f1404fb, 0x7f080202, 'M9,9h6v6L9,15L9,9z'),
+        ('Copy', 0x7f1404e5, 0x7f0801fe, 'M19,21L8,21L8,7h11v14z'),
+        ('Paste', 0x7f1404f5, 0x7f080201, 'M19,20L5,20L5,4h2v3h10L17,4h2v16z'),
     ],
     # The generated builder's own words for the properties it refuses to build without. These are
     # string literals in the dex, which is why they are worth anchoring on: R8 renames the class,
@@ -216,7 +216,7 @@ EXPECTED = {
     'hotkey_properties': [' icon', ' label', ' contentDescription'],
     # Of those, the ones whose literal is a String and so can be written directly. The icon's
     # literal is an Icon, which is why it is not here.
-    'hotkey_literal_properties': [' label', ' contentDescription'],
+    'hotkey_literal_properties': [' label'],
     # Toolbar ids Flexboard's native-registered buttons borrow from the allowed-set array. They
     # have to be in the array (else the read filter drops them) AND dormant in dex (else our
     # definition would clobber a real Gboard AP with the same id). One entry per registered
@@ -259,10 +259,10 @@ EXPECTED = {
     # ---- vibration: two constant-return patches on obfuscated methods
     # The mode method the settings fragment and the key-release dispatch both call, and the
     # suppression gate on the vibrator path. Both are obfuscated; both pinned to this build.
-    'vibration_mode_class': 'Lphn;',
+    'vibration_mode_class': 'Lpoi;',
     'vibration_mode_method': 'b',
     'vibration_mode_registers': 7,
-    # Lpho;->n()Z was pinned here while the patch overwrote it. It does not any more -- the
+    # Lpoj;->n()Z was pinned here while the patch overwrote it. It does not any more -- the
     # method is isVibrationEnabled, not a suppression gate, and blanking it turned the vibrator
     # off. Nothing reads these now, and a pin in front of no edit can only fail a build that
     # would have been fine.
@@ -329,7 +329,7 @@ def flag_layout(ins, flag):
                 if n_.startswith('const-string') and f"'{flag}'" in (a_ or '')), None)
     if idx is None:
         return None
-    factory = f"{BINDINGS['flag_store']}->a(Ljava/lang/String;Z)Lnxp;"
+    factory = f"{BINDINGS['flag_store']}->a(Ljava/lang/String;Z)Lodi;"
     name_register = regs(ins[idx][2])[:1]
     call = next((j for j in range(idx + 1, min(idx + 6, len(ins)))
                  if ins[j][1].startswith('invoke-static') and
@@ -1191,15 +1191,15 @@ def run(dl, apk=None):
                 si = [i for i in range(ri[0] - 2, -1, -1)
                       if ins[i][1] == 'sget-object' and regs(ins[i][2])[0] == sel_reg]
                 check('startkey: its action selector is loaded in g()', bool(si))
-                # Two Lpmy; statics are read in g(); the walk must land on the one the gate uses.
+                # Two Lpuc; statics are read in g(); the walk must land on the one the gate uses.
                 if si:
                     sels = [a for pc, n, a in ins if n == 'sget-object' and B['key_selector'] in a]
                     check('startkey: the selector is disambiguated, not guessed', len(sels) > 1,
                           f'only {len(sels)} candidate(s) — check is not discriminating')
         kc = [i for i, (pc, n, a) in enumerate(ins) if n == 'iget' and f"{B['start_key_holder']}->" in a]
-        check('startkey: one Lpnu; field read in g()', len(kc) == 1, f'found {len(kc)}')
+        check('startkey: one Lpva; field read in g()', len(kc) == 1, f'found {len(kc)}')
 
-    c, ins = body(dl, f'{SCRUB}->r(Landroid/view/MotionEvent;Z)V')
+    c, ins = body(dl, f'{SCRUB}->q(Landroid/view/MotionEvent;Z)V')
     if check('tuning: r() exists', ins is not None):
         check('tuning: r() register count', c['registers'] == E['scrub_r_registers'],
               f'got {c["registers"]}')
@@ -1539,7 +1539,7 @@ def run(dl, apk=None):
                       f'{examined} examined; {sorted(unguarded)} would call getString(0)')
 
     # The label id is the one fact this feature rests on that has NO anchor in the dex: unlike the
-    # icon, 0x7f140576 has zero const sites, because nothing in stock Gboard loads it the way the
+    # icon, 0x7f1404fb has zero const sites, because nothing in stock Gboard loads it the way the
     # patch does. So it cannot be checked without the resource table, and until the APK argument
     # existed this constant sat in EXPECTED asserted by nothing while its comment claimed
     # otherwise. A bump renumbers string resources, and the button would ship labelled with
@@ -1765,7 +1765,7 @@ def run(dl, apk=None):
     module_cls = B['toolbar_module']
     field_hits = []
     modules_with_field = []
-    fn_sig = '(Loru;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Lnve;)Z'
+    fn_sig = '(Loyq;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Loax;)Z'
     for dex in dl:
         for typename, _af, cls_data in dex.classes():
             if not cls_data:
@@ -1773,7 +1773,7 @@ def run(dl, apk=None):
             if typename == module_cls:
                 field_hits.extend(fd for fd, _static in class_fields(dex, cls_data)
                                   if fd.endswith(f':{B["bar_controller"]}'))
-            declares_fn = any(mn.endswith(f'->fn{fn_sig}')
+            declares_fn = any(mn.endswith(f'->fw{fn_sig}')
                               for mn, _maf, _co in dex.class_methods(cls_data))
             if declares_fn and any(fd.endswith(f':{B["bar_controller"]}')
                                    for fd, _st in class_fields(dex, cls_data)):
@@ -1784,7 +1784,7 @@ def run(dl, apk=None):
     # field" * because the bare signature is the module-wide base API (75 modules on 18.0.3).
     check('native: the fn+controller-field selector uniquely resolves to the toolbar module',
           modules_with_field == [module_cls], str(modules_with_field))
-    getter = f"{B['toolbar_module_base']}->ac()Landroid/content/Context;"
+    getter = f"{B['toolbar_module_base']}->ad()Landroid/content/Context;"
     c, ins = body(dl, getter)
     check('native: module Context getter exists', ins is not None, getter)
 
@@ -2070,7 +2070,7 @@ def run(dl, apk=None):
     #
     # A flag may own its zero and still share it forward with later flags. Pin the patch's
     # `isolating` decision, not just the const-string/const/4/factory triple.
-    flag_factory = f"{B['flag_store']}->a(Ljava/lang/String;Z)Lnxp;"
+    flag_factory = f"{B['flag_store']}->a(Ljava/lang/String;Z)Lodi;"
     hidden_src = os.path.join(os.path.dirname(__file__), '..', '..', 'patches', 'src', 'main',
                               'kotlin', 'dev', 'jz6', 'flexboard', 'patches', 'features',
                               'hiddenfeatures', 'HiddenFeaturesPatch.kt')
@@ -2223,9 +2223,9 @@ def run(dl, apk=None):
     # implementation, whose fields say who owns the gesture -- how the emission confirms it took.
     route = find_instance_field(dl, S_, 'p')
     check('undo-ac: the handler carries its route to the manager, typed as the interface',
-          route is not None and route.endswith(':Lpvo;'), str(route))
+          route is not None and route.endswith(':Lqcq;'), str(route))
     check('undo-ac: the manager\'s route implements that interface',
-          'Lpvo;' in (class_interfaces(dl, 'Lozi;') or []), str(class_interfaces(dl, 'Lozi;')))
+          'Lqcq;' in (class_interfaces(dl, 'Lozi;') or []), str(class_interfaces(dl, 'Lozi;')))
     check('undo-ac: the route knows its manager', find_instance_field(dl, 'Lozi;', 'b') == 'Lozi;->b:Lozj;',
           str(find_instance_field(dl, 'Lozi;', 'b')))
     # The patch widens Lozi and b to public, but adding PUBLIC to an already-private/protected
@@ -2245,7 +2245,7 @@ def run(dl, apk=None):
           bool(manager_flags & 0x1), f'flags={manager_flags}')
     check('undo-ac: its owner field is public', owner_flags is not None and
           bool(owner_flags & 0x1), f'flags={owner_flags}')
-    for desc in ('Lpvo;->m()V', 'Lpvo;->n(Lnur;)V'):
+    for desc in ('Lqcq;->n()V', 'Lqcq;->o(Loak;)V'):
         maf = method_access_flags(dl, desc)
         check(f'undo-ac: {desc} is a non-static interface method, as invoke-interface requires',
               maf is not None and not (maf & 0x8), f'flags={maf}')
@@ -2298,7 +2298,7 @@ def run(dl, apk=None):
     # nothing. RevertEmitter routes -10076 down delete-word's path and runs that block without the
     # fallback. These pin the block, the two seams, and the registers the copy may clobber.
     ime = 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;'
-    qd, qc, _qf = ddis.find(f'{ime}->q(Lnur;)Z', dl)
+    qd, qc, _qf = ddis.find(f'{ime}->q(Loak;)Z', dl)
     if check('revert: the IME dispatcher exists', qc is not None):
         check('revert: its frame is the one the emission was derived against',
               (qc['registers'], qc['ins']) == (34, 2), f"{qc['registers']}/{qc['ins']}")
@@ -2331,7 +2331,7 @@ def run(dl, apk=None):
                      and all(qi[i - 5 + k][2].endswith(f) for k, f in enumerate(args))
                      and qi[i + 1][1] == 'move-object/from16'
                      and qi[i + 2][1] == 'invoke-static/range'
-                     and qi[i + 2][2].endswith('Lful;->d(Lnur;IZJIZLppa;)Lyhg;')
+                     and qi[i + 2][2].endswith('Lful;->d(Loak;IZJIZLppa;)Lyhg;')
                      and qi[i + 5][2].endswith(f'{ime}->B()Lfsf;')
                      and qi[i + 7][2].endswith(f'{ime}->z()J')
                      and qi[i + 10][2].endswith('Lfsf;->k(JLyhg;Z)Lyct;')
@@ -2463,11 +2463,11 @@ def run(dl, apk=None):
 
     # ---- modern keypress haptics
     #
-    # Gboard has both vibration paths compiled in and picks between them in Lpho;->k. The primitive
+    # Gboard has both vibration paths compiled in and picks between them in Lpoj;->k. The primitive
     # arm is unreachable because a minimum-SDK flag ships as 1024, which is a disabled feature
     # written as a number. Pinned in full: the fake ceiling, the real floor beside it, and the
     # hardware check the patch deliberately leaves in place.
-    c_, ins_ = body(dl, 'Lpho;->k(Landroid/os/Vibrator;)Z')
+    c_, ins_ = body(dl, 'Lpoj;->k(Landroid/os/Vibrator;)Z')
     if check('haptics: the primitive gate exists', ins_ is not None):
         sdk = [i for i, (_pc, n_, a_) in enumerate(ins_)
                if n_.startswith('sget') and 'Build$VERSION;->SDK_INT' in (a_ or '')]
@@ -2498,10 +2498,10 @@ def run(dl, apk=None):
                       literal_of(ins_[wide][2]) == 1024, str(literal_of(ins_[wide][2])))
 
     # Both arms of the vibrate call. If either disappears the patch is switching to something else.
-    c_, ins_ = body(dl, 'Lpho;->f(I)V')
+    c_, ins_ = body(dl, 'Lpoj;->f(I)V')
     if check('haptics: the vibrate call exists', ins_ is not None):
         check('haptics: it still branches on the primitive gate',
-              any('Lpho;->k(' in (a_ or '') for _pc, _n, a_ in ins_))
+              any('Lpoj;->k(' in (a_ or '') for _pc, _n, a_ in ins_))
         check('haptics: the strength is scaled for the primitive arm',
               any(n_.startswith('const') and literal_of(a_) == 0x3c23d70a for _pc, n_, a_ in ins_))
 
@@ -2513,7 +2513,7 @@ def run(dl, apk=None):
     # the surrounding shape instead. A literal is not self-identifying, and rewriting the wrong 8
     # would compile, verify and run.
     bar = 'Lcom/google/android/libraries/inputmethod/accesspoint/widget/AccessPointsBar;'
-    factory = f"{B['flag_store']}->e(Ljava/lang/String;JLjava/lang/String;)Lnxp;"
+    factory = f"{B['flag_store']}->e(Ljava/lang/String;JLjava/lang/String;)Lodi;"
     accessor = f"{B['flag_box']}->g()Ljava/lang/Object;"
 
     c, ins = body(dl, f'{bar}-><clinit>()V')

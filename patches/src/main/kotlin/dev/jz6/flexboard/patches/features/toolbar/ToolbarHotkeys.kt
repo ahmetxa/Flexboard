@@ -178,10 +178,6 @@ private fun hotkeyBlock(
 
         const/4 $a, 0x0
         invoke-virtual { v0, $a }, ${builder.setContentDescription}
-        $constOp $a, $slot
-        invoke-static { $ctx, $a }, $HOTKEYS_LABEL
-        move-result-object $a
-        iput-object $a, v0, ${builder.contentDescriptionField}
 
         new-instance $a, $HOTKEY_CLASS
         $constOp $ord, $slot
@@ -227,16 +223,16 @@ private const val HOTKEY_SKIP_LABEL = "flexboard_hotkey_skip_"
  * re-registration is safe by construction: the register call re-`put`s the entry into the
  * registry map and the fold's dedupe set swallows the repeat.
  *
- * The hook is `Lmln.fn(Loru;LEditorInfo;ZLjava/util/Map;Lnve;)Z` — the module's
+ * The hook is `Lmpw.fw(Loyq;LEditorInfo;ZLjava/util/Map;Loax;)Z` — the module's
  * onStartInputView, public final on 18.0.3 — inserted ahead of its tail `return`. At that
  * point every local (v0..v7) is dead: only the return statement remains. The module's Context
- * comes from `Lnvd;->ac()`, and the live bar controller is its Lmlh-typed field.
+ * comes from `Loaw;->ad()`, and the live bar controller is its Lmlh-typed field.
  */
 internal fun BytecodePatchContext.emitHotkeyRefresh(builder: AccessPointBuilder) {
     // Same controller resolution as the constructor emission; the register call is shared.
     val canvas = resolveControllerCanvas()
 
-    // The start-input signature is the *module-wide* base API (Lnvd) — dozens of modules
+    // The start-input signature is the *module-wide* base API (Loaw) — dozens of modules
     // declare it. What singles out the toolbar module is that it also OWNS the bar controller:
     // one field of the controller's type. Both conditions together identify it uniquely.
     val owning = methodsMatching { it.signatureMatchesToolbarStartInput() }
@@ -279,7 +275,7 @@ internal fun BytecodePatchContext.emitHotkeyRefresh(builder: AccessPointBuilder)
     )
 
     // Emitted as invoke-virtual on every keyboard open, and pinned nowhere until now: not its
-    // existence, not its kind, not whether Lnvd; is a class at all.
+    // existence, not its kind, not whether Loaw; is a class at all.
     checkInvokeKind(
         MODULE_CONTEXT, InvokeKind.VIRTUAL, "the module's Context getter the refresh reads",
     )
@@ -312,18 +308,18 @@ internal fun BytecodePatchContext.emitHotkeyRefresh(builder: AccessPointBuilder)
 private fun Method.signatureMatchesToolbarStartInput(): Boolean =
     returnType == "Z" &&
         parameterTypes.map(Any::toString) == listOf(
-            "Loru;", "Landroid/view/inputmethod/EditorInfo;", "Z", "Ljava/util/Map;", "Lnve;",
+            "Loyq;", "Landroid/view/inputmethod/EditorInfo;", "Z", "Ljava/util/Map;", "Loax;",
         )
 
-private const val MODULE_CONTEXT = "Lnvd;->ac()Landroid/content/Context;"
+private const val MODULE_CONTEXT = "Loaw;->ad()Landroid/content/Context;"
 
 private const val HOTKEY_REFRESH_LABEL = "flexboard_hotkey_refresh_"
 
 /** `fn`'s register count on 18.0.3 — what the insertion assumes; pinned by preflight. */
-private const val START_INPUT_REGISTER_COUNT = 14
+private const val START_INPUT_REGISTER_COUNT = 8
 
 /**
- * Argument words of the start-input method, receiver included: `(Loru;, EditorInfo, Z, Map, Lnve;)`
+ * Argument words of the start-input method, receiver included: `(Loyq;, EditorInfo, Z, Map, Loax;)`
  * is five parameters plus `this`. Subtracted from the register count to locate the parameter block,
  * which is what the scratch set has to stay clear of.
  */

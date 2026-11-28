@@ -13,7 +13,7 @@ import dev.jz6.flexboard.patches.shared.callAtAppStart
  *
  * ```xml
  * <motion_event_handler class=".motioneventhandler.scrubmove.ScrubDeleteMotionEventHandler"
- *                       preference_key="@0x7f140a1f" reverse_preference="false"/>
+ *                       preference_key="@0x7f140951" reverse_preference="false"/>
  * ```
  *
  * So with Gboard's "Delete swipe" turned off, the patch does nothing whatsoever and looks broken.
@@ -27,7 +27,7 @@ import dev.jz6.flexboard.patches.shared.callAtAppStart
  * preference is already true by the time handlers are attached.
  *
  * Writing the setting rather than intercepting the read is deliberate. An earlier version of this
- * project hooked `Lqhy;->at(I)Z` and it failed on device: every consumer caches the value and the
+ * project hooked `Lqpn;->at(I)Z` and it failed on device: every consumer caches the value and the
  * caches only refresh when the keyboard is shown, so glide typing kept coming back. See
  * `docs/glide-detection.md`.
  *

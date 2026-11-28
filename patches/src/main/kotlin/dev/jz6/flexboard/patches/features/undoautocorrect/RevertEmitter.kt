@@ -49,16 +49,16 @@ private val REQUEST_ARGUMENTS = listOf(
     "$LATIN_IME->n:Z",
     "$LATIN_IME->ap:Lppa;",
 )
-private const val BUILD_REQUEST = "Lful;->d(Lnur;IZJIZLppa;)Lyhg;"
+private const val BUILD_REQUEST = "Lful;->d(Loak;IZJIZLppa;)Lyhg;"
 private const val DECODER = "$LATIN_IME->B()Lfsf;"
 private const val DECODER_CLOCK = "$LATIN_IME->z()J"
 private const val DECODE = "Lfsf;->k(JLyhg;Z)Lyct;"
-private const val EVENT_TIME = "Lnur;->j:J"
+private const val EVENT_TIME = "Loak;->j:J"
 private const val APPLY_RESULT = "$LATIN_IME->E(ZJZ)V"
 
 // The delete-word test that leads into that block.
-private const val KEY_CODE = "Lpnu;->c:I"
-private const val IS_PHYSICAL = "Lnur;->k()Z"
+private const val KEY_CODE = "Lpva;->c:I"
+private const val IS_PHYSICAL = "Loak;->k()Z"
 
 // The end of Gboard's list of keys it handles itself, which is where -10076 joins that path.
 private const val SUB_HANDLER = "$LATIN_IME->D()Lrqp;"
@@ -226,7 +226,7 @@ private class StockRevert(
  *     +2  invoke-static/range {vE .. vE+7}, Lful;->d(…)Lyhg;
  *     +5  invoke-virtual {vSelf}, LatinIme->B()      +7  …->z()
  *     +10 invoke-virtual {…}, Lfsf;->k(JLyhg;Z)Lyct;
- *     +13 iget-wide    vE, vE, Lnur;->j:J
+ *     +13 iget-wide    vE, vE, Loak;->j:J
  *     +15 invoke-virtual {vSelf, …}, LatinIme->E(ZJZ)V
  *     +16 goto/16      -> continuation
  */

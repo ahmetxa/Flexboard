@@ -33,7 +33,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  * the part both previous attempts got wrong. Gboard computes the rendered count as
  *
  * ```
- * Lmku;->b(I)I  ->  Lmjv;->a(pref, capacity) = pref >= 0 ? min(pref, capacity) : capacity
+ * Lmpb;->b(I)I  ->  Lmjv;->a(pref, capacity) = pref >= 0 ? min(pref, capacity) : capacity
  * ```
  *
  * and expresses *"take this icon off the bar"* as a **decrease of `pref`**, leaving the button in
@@ -41,7 +41,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  * mechanism by which the user removes buttons. Anything that forces the count upward puts removed
  * buttons back.
  *
- * `ToolbarCountPatch` (removed in 54703a9) overrode the count at the entry of `Lmku;->b(I)I`,
+ * `ToolbarCountPatch` (removed in 54703a9) overrode the count at the entry of `Lmpb;->b(I)I`,
  * bypassing the gate; its release note admits drag-to-reorder was never exercised.
  * `BiggerToolbarPatch` (reverted in e075526) raised the capacity and then restaged Gboard's count
  * preference on every bar construction, which was reported on device as buttons reappearing after
@@ -57,7 +57,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  * AccessPointsBar-><clinit>()V
  *   const-string   v0, "config_max_access_points"
  *   const-wide/16  v1, -0x1                      <- becomes TOOLBAR_CAPACITY
- *   invoke-static  {…}, Lnxs;->e(Ljava/lang/String;JLjava/lang/String;)Lnxp;
+ *   invoke-static  {…}, Lodl;->d(Ljava/lang/String;JLjava/lang/String;)Lodi;
  * ```
  *
  * and the constructor accepts it only within `[3, 8]`, falling back to the styled attribute (5)
@@ -68,7 +68,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  *   const/4    v3, 0x3      # lower bound -- also the getDimension index, see below
  *   const/4    v4, 0x5      # styled-attribute fallback
  *   …
- *   invoke-interface {v5}, Lnxp;->g()Ljava/lang/Object;
+ *   invoke-interface {v5}, Lodi;->g()Ljava/lang/Object;
  *   invoke-virtual   {v5}, Ljava/lang/Long;->intValue()I
  *   move-result v4
  *   const/16   v5, 0x8      <- becomes TOOLBAR_CAPACITY
@@ -97,7 +97,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  *
  * A Phenotype push would override the default and the capacity would revert — this edits the
  * fallback, not the served value. No override is present on 18.0.3; beating one would need a hook
- * on `Lnxp;->g()` and an insertion, which is more machinery than the case currently justifies.
+ * on `Lodi;->g()` and an insertion, which is more machinery than the case currently justifies.
  *
  * A user whose `access_points_count_on_bar` is already low still sees their own number and must
  * raise it in Gboard's own toolbar settings. Seeding it for them is exactly what produced the

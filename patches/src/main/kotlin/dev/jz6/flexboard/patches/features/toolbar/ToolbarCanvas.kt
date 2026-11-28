@@ -35,7 +35,7 @@ internal fun requireSmaliSafe(literal: String, what: String, id: String) {
 
 /** The bar-controller's `<init>` register count on Gboard 18.0.3 — the value the insertion
  * assumes. A Gboard bump that moves this is asserted by preflight. */
-internal const val CONTROLLER_INIT_REGISTER_COUNT = 13
+internal const val CONTROLLER_INIT_REGISTER_COUNT = 11
 
 /** `const/4` encodes a 4-bit signed value (-8..7). Larger-or-more-negative args use `const/16`. */
 internal const val MAX_CONST_4_VALUE = 7
@@ -92,7 +92,7 @@ internal fun BytecodePatchContext.resolveControllerCanvas(): ControllerCanvas {
  * map via `Lays.put`; others are similar in either/or. Shape + call-target together is the pin.
  */
 private fun resolveControllerRegisterCall(controllerClass: ClassDef): String {
-    val lAysPut = "Lays;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+    val lAysPut = "Lazo;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
     val candidates = controllerClass.methods.filter { method ->
         val params = method.parameterTypes.map(Any::toString)
         params.size == 2 &&
@@ -136,7 +136,7 @@ private fun resolveInitDef(
  * The controller's parameter registers at [CONTROLLER_INIT_REGISTER_COUNT]: `p0` the receiver,
  * `p1` the `Context`, `p2` the module. Scratch has to stay clear of all three.
  */
-private val CONTROLLER_INIT_PARAMETERS = listOf(10, 11, 12)
+private val CONTROLLER_INIT_PARAMETERS = listOf(8, 9, 10)
 
 /** The constructor an emitter appends to, and the index of its tail. */
 internal data class ControllerInit(

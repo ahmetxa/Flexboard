@@ -19,7 +19,7 @@ import dev.jz6.flexboard.patches.shared.sole
 import dev.jz6.flexboard.patches.shared.stringOrNull
 
 private const val VIBRATION_EFFECT_MIN_SDK = "vibration_effect_min_sdk"
-private const val LONG_FLAG_FACTORY = "Lnxs;->c(Ljava/lang/String;J)Lnxp;"
+private const val LONG_FLAG_FACTORY = "Lodl;->c(Ljava/lang/String;J)Lodi;"
 
 /**
  * What Gboard ships: an API level no device will ever report, which is a disabled feature written
@@ -28,7 +28,7 @@ private const val LONG_FLAG_FACTORY = "Lnxs;->c(Ljava/lang/String;J)Lnxp;"
 private const val STOCK_MIN_SDK = 1024L
 
 /**
- * `VibrationEffect.Composition.addPrimitive` is API 30, and `Lpho;->k` already refuses below 30 on
+ * `VibrationEffect.Composition.addPrimitive` is API 30, and `Lpoj;->k` already refuses below 30 on
  * the line above this comparison. So 30 is both the honest minimum and a no-op relative to the
  * check that precedes it — the patch is not lowering a real floor, it is removing a fake ceiling.
  */
@@ -37,14 +37,14 @@ private const val COMPOSITION_MIN_SDK = 30L
 /**
  * Gives keypresses Android's modern haptic primitives instead of a plain buzz.
  *
- * `Lpho;->f(I)V` is Gboard's vibrate call and it has two arms:
+ * `Lpoj;->f(I)V` is Gboard's vibrate call and it has two arms:
  *
  *  - **primitives** — `VibrationEffect.startComposition().addPrimitive(1, strength * 0.01)`, the
  *    crisp tick a Pixel uses everywhere else in the system
  *  - **legacy** — `VibrationEffect.createOneShot(duration, DEFAULT_AMPLITUDE)`, an undifferentiated
  *    buzz for a number of milliseconds
  *
- * Which arm runs is decided by `Lpho;->k(Vibrator)`, and that is three conditions:
+ * Which arm runs is decided by `Lpoj;->k(Vibrator)`, and that is three conditions:
  *
  * 1. `SDK_INT >= 30`
  * 2. `SDK_INT >= vibration_effect_min_sdk`

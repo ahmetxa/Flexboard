@@ -14,8 +14,8 @@ import dev.jz6.flexboard.patches.shared.selectedSettingsSections
  * The only thing scoping it to backspace is one comparison in `g(Landroid/view/MotionEvent;)V`:
  *
  * ```
- * iget   v5, v5, Lpnu;->c:I     # keycode of the key under the finger
- * iget   v6, v1, Lpvs;->a:I     # the configured start keycode, 67 for delete
+ * iget   v5, v5, Lpva;->c:I     # keycode of the key under the finger
+ * iget   v6, v1, Lqcu;->a:I     # the configured start keycode, 67 for delete
  * if-ne  v5, v6, -> bail
  * ```
  *

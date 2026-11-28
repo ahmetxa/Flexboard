@@ -117,7 +117,7 @@ def lint_block(problems, name, line_no, payload, externals, consts, labeled):
 
     if not labeled:
         # A colon alone is not a label: every field descriptor carries one, and rejecting
-        # `iget-object v0, p0, Lqhy;->a:Landroid/content/Context;` pushed authors toward
+        # `iget-object v0, p0, Lqpn;->a:Landroid/content/Context;` pushed authors toward
         # addInstructionsWithLabels — or toward composing the payload elsewhere, out of this
         # linter's reach. Only a definition or a branch that references one counts.
         stray = [

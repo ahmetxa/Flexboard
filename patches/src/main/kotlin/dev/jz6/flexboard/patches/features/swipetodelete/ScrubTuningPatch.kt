@@ -111,14 +111,14 @@ internal const val MAX_WORDS_MIN = 1
 /** `regs=11, ins=4` — asserted so the scratch register below is provably the one that was read. */
 private const val ENGINE_CONSTRUCTOR_REGISTER_COUNT = 11
 
-/** `this`, Context, Lpvo;, Lpvs;, and the wide delay — six registers. */
+/** `this`, Context, Lqcq;, Lqcu;, and the wide delay — six registers. */
 private const val ENGINE_CONSTRUCTOR_ARGUMENT_REGISTERS = 6
 
 private const val FOUR_ARGUMENT_ENGINE_CONSTRUCTOR =
-    "$SCRUB_MOTION_EVENT_HANDLER-><init>(Landroid/content/Context;Lpvo;Lpvs;J)V"
+    "$SCRUB_MOTION_EVENT_HANDLER-><init>(Landroid/content/Context;Lqcq;Lqcu;J)V"
 
 private const val THREE_ARGUMENT_ENGINE_CONSTRUCTOR =
-    "$SCRUB_MOTION_EVENT_HANDLER-><init>(Landroid/content/Context;Lpvo;Lpvs;)V"
+    "$SCRUB_MOTION_EVENT_HANDLER-><init>(Landroid/content/Context;Lqcq;Lqcu;)V"
 
 private const val STOCK_HOLD_LABEL = "flexboard_stock_hold"
 
@@ -131,7 +131,7 @@ private const val STOCK_HOLD_LABEL = "flexboard_stock_hold"
  *  7: invoke-virtual {v0, v1}, Resources;->getInteger(I)I
  * 11: int-to-long v5, v0
  * 12: move-object v1, v7 … v4, v10
- * 16: invoke-direct/range {v1 .. v6}, ScrubMotionEventHandler-><init>(…Lpvs;J)V
+ * 16: invoke-direct/range {v1 .. v6}, ScrubMotionEventHandler-><init>(…Lqcu;J)V
  * ```
  *
  * Replacing the forwarded value means `Lpvr;->b:J` uses 0 for an unset preference, but keeps a
@@ -210,7 +210,7 @@ private fun MutableMethod.substituteHoldDelay(context: BytecodePatchContext) {
 /**
  * Caps how many words one swipe can delete.
  *
- * `r()` turns the travelled distance into a **signed** count and dispatches it, and the consumer
+ * `q()` turns the travelled distance into a **signed** count and dispatches it, and the consumer
  * deletes to match. Two sites produce that count — the in-table bucket walk and the past-the-table
  * extrapolation — and both are a multiply of a magnitude by the direction:
  *
@@ -264,8 +264,8 @@ private fun MutableMethod.capWordCount(
     }
 
     // Named rather than picked lowest-first, because the low registers are not free. Gboard 18's
-    // `Lpnu;-><init>` takes a fourth, int argument, and the two registers feeding it are both live
-    // across this whole region: v4 holds the null `Lpnt;` and v1 the int, and they are read at
+    // `Lpva;-><init>` takes a fourth, int argument, and the two registers feeding it are both live
+    // across this whole region: v4 holds the null `Lpuz;` and v1 the int, and they are read at
     // offsets 161 and 182. Staging a string key or a count in either would put the wrong type into
     // that constructor.
     //
@@ -331,9 +331,9 @@ private fun MutableMethod.capWordCount(
 }
 
 /**
- * store, key, limit — dead at both clamp sites in `r()`. Deliberately *not* the lowest free
- * registers: v4 carries the null `Lpnt;` and v1 the trailing int that the dispatch path passes to
- * `Lpnu;-><init>`.
+ * store, key, limit — dead at both clamp sites in `q()`. Deliberately *not* the lowest free
+ * registers: v4 carries the null `Lpuz;` and v1 the trailing int that the dispatch path passes to
+ * `Lpva;-><init>`.
  */
 private val CLAMP_SCRATCH_REGISTERS = listOf(5, 7, 9)
 
@@ -349,7 +349,7 @@ private const val CAP_DONE_LABEL = "flexboard_capped"
 private const val CAP_LOW_LABEL = "flexboard_cap_low"
 private const val CAP_CLAMP_LABEL = "flexboard_clamp"
 
-/** Unique in `r()`, and its `move-result` is the magnitude the table walk consumes. */
+/** Unique in `q()`, and its `move-result` is the magnitude the table walk consumes. */
 private const val MATH_ABS_FLOAT = "Ljava/lang/Math;->abs(F)F"
 
 private const val STOCK_DISTANCE_LABEL = "flexboard_stock_distance"
@@ -379,7 +379,7 @@ private fun BytecodePatchContext.resolveHandlerContext() =
 
 /**
  * The handler register and its resolved Context field, established once for both dispatch-site
- * edits in `r()`.
+ * edits in `q()`.
  *
  * Asserts the register count, derives `this` from it, resolves the inherited Context field, and
  * checks assignability both ways — the same six steps [capWordCount] and

@@ -20,8 +20,8 @@ from support import stream  # noqa: E402
 
 import preflight as P  # noqa: E402
 
-FACTORY = "Lnxs;->a(Ljava/lang/String;Z)Lnxp;"
-LONG_FACTORY = "Lnxs;->c(Ljava/lang/String;J)Lnxp;"
+FACTORY = "Lodl;->a(Ljava/lang/String;Z)Lodi;"
+LONG_FACTORY = "Lodl;->c(Ljava/lang/String;J)Lodi;"
 
 
 def declare(flag, register, const=None, field="a"):
@@ -32,7 +32,7 @@ def declare(flag, register, const=None, field="a"):
     rows += [
         ("invoke-static", "{v0, v%d}, %s" % (register, FACTORY)),
         ("move-result-object", "v0"),
-        ("sput-object", f"v0, Lholder;->{field}:Lnxp;"),
+        ("sput-object", f"v0, Lholder;->{field}:Lodi;"),
     ]
     return rows
 

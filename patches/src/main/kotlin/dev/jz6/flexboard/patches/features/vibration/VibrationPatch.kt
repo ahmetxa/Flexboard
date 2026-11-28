@@ -20,13 +20,13 @@ import dev.jz6.flexboard.patches.shared.opcodeName
  * Intent Gboard probes for), Gboard keeps its own slider and the value flows to the vibrator.
  *
  * The split is driven by server-side Phenotype flags rolled per-device, not by a code defect, and
- * one method decides it: **`Lphn;->b(Context)I`**. The settings fragment and the key-release
+ * one method decides it: **`Lpoi;->b(Context)I`**. The settings fragment and the key-release
  * dispatch both call it, its return picks which rows survive, and forcing it to **1** ("Gboard
  * owns vibration") is the whole patch.
  *
  * ## There was a second edit here, and it was the bug
  *
- * `Lpho;->n()Z` was read as a suppression gate — "returns true to skip the vibrator" — and forced
+ * `Lpoj;->n()Z` was read as a suppression gate — "returns true to skip the vibrator" — and forced
  * to **false** to clear it. That is backwards in both halves. The method is
  * `isVibrationEnabled`, which its own `dump()` prints under exactly that label, and every caller
  * treats it that way: `d(View, I)V` and `e(View, I)V` both `if-eqz` straight past the vibration
@@ -35,12 +35,12 @@ import dev.jz6.flexboard.patches.shared.opcodeName
  * this patch was written for.
  *
  * It never needed patching. `n()` is `d && (SDK >= 33 || g || l())`, and `d` is the user's
- * "vibrate on keypress" toggle, read from `Lqhy;->am(String, Z, Z)Z`. On a modern Pixel with the
+ * "vibrate on keypress" toggle, read from `Lqpn;->am(String, Z, Z)Z`. On a modern Pixel with the
  * toggle on, the SDK arm already returns true. Overriding it would also override the toggle.
  *
  * The anchor is a bare R8 letter and the build pin does not protect it — `Patcher` never reads
  * `compatiblePackages` — so the overwrite is gated on the *shape* of the method it is about to
- * destroy: if R8 recycles `Lphn;` onto an unrelated class, the shape check fails the patch rather
+ * destroy: if R8 recycles `Lpoi;` onto an unrelated class, the shape check fails the patch rather
  * than silently blanking someone else's method. See `docs/vibration.md`.
  */
 @Suppress("unused")

@@ -26,7 +26,7 @@ import dev.jz6.flexboard.patches.shared.validateScratchRegisters
  */
 private const val HANDLE_EVENT_REGISTER_COUNT = 34
 
-/** How far back from the sole `Lomu;->a(I)` call the handler's own prologue can be. */
+/** How far back from the sole `Loto;->a(I)` call the handler's own prologue can be. */
 private const val ANCHOR_SEARCH_WINDOW = 12
 
 private const val NOT_RIGHTWARD_LABEL = "flexboard_not_rightward"
@@ -36,8 +36,8 @@ private const val UNDO_DONE_LABEL = "flexboard_undo_done"
  * Registers the emitted block borrows.
  *
  * Safe because every one of them is written before it is next read, on both paths out of here:
- * the stock finish path rewrites v1 immediately (the `LatinIme->U:Lomu;` read), v2 at the
- * `Lomu;->b:Z` read and v3 as the high half of the `z()J` result; and the handled path runs the
+ * the stock finish path rewrites v1 immediately (the `LatinIme->U:Loto;` read), v2 at the
+ * `Loto;->b:Z` read and v3 as the high half of the `z()J` result; and the handled path runs the
  * epilogue, which writes v0/v1 (`move-result-wide`), v2 (`AbstractIme->X()`) and v3 (`sget-object`)
  * before reading any of them. The two branches the finish path can still take — the empty-text exit
  * and the no-`Lftq;` exit — both join the epilogue without reading v2 or v3 first.

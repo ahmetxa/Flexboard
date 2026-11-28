@@ -23,12 +23,12 @@ class BooleanInventory(unittest.TestCase):
 
         instructions = [
             (0, "const-string", "v0, 'a_long_flag'"),
-            (2, "invoke-static", "{v0, v1}, Lnxs;->c(Ljava/lang/String;J)Lnxp;"),
+            (2, "invoke-static", "{v0, v1}, Lodl;->c(Ljava/lang/String;J)Lodi;"),
             (5, "const-string", "v0, 'a_boolean_flag'"),
             (7, "const/4", "v1, #0"),
-            (8, "invoke-static", "{v0, v1}, Lnxs;->a(Ljava/lang/String;Z)Lnxp;"),
+            (8, "invoke-static", "{v0, v1}, Lodl;->a(Ljava/lang/String;Z)Lodi;"),
             (11, "move-result-object", "v2"),
-            (12, "sput-object", "v2, Lholder;->a:Lnxp;"),
+            (12, "sput-object", "v2, Lholder;->a:Lodi;"),
         ]
         original = flagscan.ddis.disasm
         try:

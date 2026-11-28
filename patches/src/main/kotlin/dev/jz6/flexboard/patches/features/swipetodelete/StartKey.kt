@@ -34,17 +34,17 @@ import dev.jz6.flexboard.patches.shared.sole
  *
  * ## Most names are derived; two type anchors remain pinned
  *
- * The `Lpnu;` key-data type and `ActionDef` are explicit anchors; four of the six member names
+ * The `Lpva;` key-data type and `ActionDef` are explicit anchors; four of the six member names
  * below are derived rather than written down. They are read out of
  * `g()`, which is the one method guaranteed to contain the exact chain wanted — it is where Gboard
  * compares a key's code against the configured one, which is precisely the operation being
  * reproduced later.
  *
- * The chain is walked backwards from the single unambiguous anchor. `ActionDef->b()Lpnu;` is called
- * **once** in `g()`; `SoftKeyView->f(Lpmy;)ActionDef;` is called **twice** — once for the action
+ * The chain is walked backwards from the single unambiguous anchor. `ActionDef->b()Lpva;` is called
+ * **once** in `g()`; `SoftKeyView->f(Lpuc;)ActionDef;` is called **twice** — once for the action
  * the gate requires present and once for the action it requires absent — so `f` alone could not be
  * picked out. Its receiver-and-argument pair falls out of whichever call feeds `b()`, and the
- * `sget-object` that loaded that argument gives the right one of the two `Lpmy;` constants. Anchor
+ * `sget-object` that loaded that argument gives the right one of the two `Lpuc;` constants. Anchor
  * on the unique thing, and the ambiguous things resolve themselves.
  */
 internal data class StartKeyChain(
@@ -52,13 +52,13 @@ internal data class StartKeyChain(
     val startViewField: String,
     /** `…/widgets/SoftKeyView;`, unobfuscated, taken from the accessor's defining class. */
     val softKeyView: String,
-    /** `Lpmy;->a:Lpmy;` — selects the action whose key data carries the keycode. */
+    /** `Lpuc;->a:Lpuc;` — selects the action whose key data carries the keycode. */
     val actionSelector: String,
-    /** `SoftKeyView->f(Lpmy;)…/metadata/ActionDef;` */
+    /** `SoftKeyView->f(Lpuc;)…/metadata/ActionDef;` */
     val actionAccessor: String,
-    /** `ActionDef->b()Lpnu;` */
+    /** `ActionDef->b()Lpva;` */
     val keyDataAccessor: String,
-    /** `Lpnu;->c:I` — the keycode itself. */
+    /** `Lpva;->c:I` — the keycode itself. */
     val keycodeField: String,
 )
 
@@ -85,11 +85,11 @@ internal fun BytecodePatchContext.resolveStartKeyChain(): StartKeyChain {
     // The anchor: called once, where `f` is called twice.
     val keyDataCalls = body.withIndex().filter { (_, instruction) ->
         instruction.methodReferenceOrNull()?.let {
-            it.returnType == "Lpnu;" && it.parameterTypes.isEmpty()
+            it.returnType == "Lpva;" && it.parameterTypes.isEmpty()
         } == true
     }
     val (keyDataIndex, keyDataCall) = keyDataCalls.sole {
-        "Expected exactly one no-argument call returning Lpnu; in $where, found " +
+        "Expected exactly one no-argument call returning Lpva; in $where, found " +
             "$it — the key-data accessor can no longer be picked out by shape"
     }
     check(keyDataCall.opcodeName() == "INVOKE_VIRTUAL" && keyDataCall.invokeRegisterCount() == 1) {
@@ -111,15 +111,15 @@ internal fun BytecodePatchContext.resolveStartKeyChain(): StartKeyChain {
     val actionRef = accessorCall.methodReferenceOrNull()
     check(accessorCall.opcodeName() == "INVOKE_VIRTUAL" &&
           actionRef?.returnType == ACTION_DEF &&
-          actionRef.parameterTypes.map(Any::toString) == listOf("Lpmy;") &&
+          actionRef.parameterTypes.map(Any::toString) == listOf("Lpuc;") &&
           accessorCall.invokeRegisterCount() == 2) {
         "The call feeding $keyDataAccessor in $where is $actionAccessor, which does not return " +
-            "$ACTION_DEF from an Lpmy; selector — the keycode chain has changed shape"
+            "$ACTION_DEF from an Lpuc; selector — the keycode chain has changed shape"
     }
     val softKeyView = accessorCall.methodReferenceOrNull()!!.definingClass
     val selectorRegister = accessorCall.invokeRegisterAt(1)
 
-    // And the constant that argument was loaded from. Two `Lpmy;` statics are read in g(); this is
+    // And the constant that argument was loaded from. Two `Lpuc;` statics are read in g(); this is
     // the one belonging to the call that actually leads to a keycode.
     val selectorIndex = (resultIndex - 2 downTo 0).firstOrNull {
         body[it].opcodeName() == "SGET_OBJECT" &&
@@ -132,10 +132,10 @@ internal fun BytecodePatchContext.resolveStartKeyChain(): StartKeyChain {
 
     // The keycode read, which is also the gate's own left-hand side.
     val keycodeReads = body.filter {
-        it.opcodeName() == "IGET" && it.fieldReferenceOrNull()?.definingClass == "Lpnu;"
+        it.opcodeName() == "IGET" && it.fieldReferenceOrNull()?.definingClass == "Lpva;"
     }
     val keycodeField = keycodeReads.sole {
-        "Expected exactly one read of an Lpnu; field in $where, found $it"
+        "Expected exactly one read of an Lpva; field in $where, found $it"
     }.fieldDescriptor()
 
     return StartKeyChain(

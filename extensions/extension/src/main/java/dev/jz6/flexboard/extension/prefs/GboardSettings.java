@@ -11,7 +11,7 @@ import android.content.SharedPreferences;
  * bytecode, through the store's id-keyed setter.
  *
  * <p><b>None of that was necessary.</b> A Gboard preference key is a string resource's value —
- * `Lqhy;` resolves an id through `PreferenceKeyCache`, which is {@link Context#getString} behind a
+ * `Lqpn;` resolves an id through `PreferenceKeyCache`, which is {@link Context#getString} behind a
  * cache — and the file underneath is an ordinary {@link SharedPreferences}, the same one
  * {@link Preferences} already opens for Flexboard's own values. So the key comes from
  * {@code getString(id)} and the write is the framework's.

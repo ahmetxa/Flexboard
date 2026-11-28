@@ -27,9 +27,9 @@ private const val STOCK_START_KEYCODE = 67
 private const val WILDCARD_START_KEYCODE = "-0x1"
 
 /**
- * `Lpvs;`, the per-handler config. Its first argument is the start keycode.
+ * `Lqcu;`, the per-handler config. Its first argument is the start keycode.
  */
-private const val CONFIG_CONSTRUCTOR = "Lpvs;-><init>(IZIIIIII)V"
+private const val CONFIG_CONSTRUCTOR = "Lqcu;-><init>(IZIIIIII)V"
 
 /**
  * Asserted rather than adapted to. `p2` resolving to a different register on an unexpected build
@@ -62,11 +62,11 @@ private const val RECT_TOP = "$RECT->top:I"
 private const val RECT_BOTTOM = "$RECT->bottom:I"
 
 /**
- * Replaces the `const/16 vN, 67` feeding `Lpvs;-><init>`'s first argument with the wildcard.
+ * Replaces the `const/16 vN, 67` feeding `Lqcu;-><init>`'s first argument with the wildcard.
  *
  * The literal is matched rather than the position, and exactly one match is required — the
  * constructor also loads four negative event codes and an attr reference, none of which can be
- * confused with a keycode. The ordering check against the `Lpvs;-><init>` call is what proves the
+ * confused with a keycode. The ordering check against the `Lqcu;-><init>` call is what proves the
  * constant found is the one feeding the config rather than something later in the method.
  *
  * ## This used to be far more than one instruction
@@ -84,10 +84,10 @@ private const val RECT_BOTTOM = "$RECT->bottom:I"
  *
  * Reading that preference needed three scratch registers, and proving three registers dead inside a
  * constructor is not free. It rested on: every instruction between the constant and
- * `Lpvs;-><init>` being itself a `const` (which is what showed those registers were written before
+ * `Lqcu;-><init>` being itself a `const` (which is what showed those registers were written before
  * anything read them); the `Context` parameter register being underived from the Dalvik calling
  * convention and unclobbered; and all three scratch registers fitting in a nibble, because a `35c`
- * invoke cannot address above v15. It also had to be argued that the **uninitialised** `Lpvs;` live
+ * invoke cannot address above v15. It also had to be argued that the **uninitialised** `Lqcu;` live
  * in v0 across the inserted block was fine — it is, being the shape javac emits for
  * `new Foo(cond ? a : b)`, where a forward branch merges the same uninitialised type from the same
  * allocation site; only a *backward* branch or an exception handler would be rejected.
@@ -236,7 +236,7 @@ internal fun MutableMethod.acceptWildcardStartKey() {
  *
  * ```
  *   …stock top/bottom outset runs…
- *   iget    vS, vConfig, Lpvs;->a:I
+ *   iget    vS, vConfig, Lqcu;->a:I
  *   if-gez  vS, :stock_vertical_bounds     # a real keycode: leave Gboard's rect alone
  *   const/4 vS, 0
  *   iput    vS, vRect, Rect->top:I

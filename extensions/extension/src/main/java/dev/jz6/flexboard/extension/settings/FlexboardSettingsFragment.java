@@ -44,7 +44,7 @@ import java.util.List;
  * <p>Everything after that is Gboard's — the app bar, the back stack, the RecyclerView, the row
  * layouts, its theme and Material You colours, and the preference store. A fragment-lifecycle
  * callback installs a {@code PreferenceDataStore} bridge onto every {@code PreferenceFragment}
- * port subclass, so the sliders write into {@code Lqhy;}'s device-protected store directly — the
+ * port subclass, so the sliders write into {@code Lqpn;}'s device-protected store directly — the
  * same store the swipe patches read mid-gesture. No storage-mirror code exists any more.
  *
  * <p>The screen itself is {@code res/xml/flexboard_settings.xml}, written by

@@ -28,7 +28,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
  * ```
  * const-string   v0, "enable_grammar_checker"
  * const/4        v1, 0x0                      <- the default; 0x0 becomes 0x1
- * invoke-static  {v0, v1}, Lnxs;->a(Ljava/lang/String;Z)Lnxp;
+ * invoke-static  {v0, v1}, Lodl;->a(Ljava/lang/String;Z)Lodi;
  * ```
  *
  * The name is a string, so R8 cannot move it, and it is the only durable anchor here. But the
@@ -38,7 +38,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
  * directions; a shared value is refused unless explicitly listed in `isolating`, which inserts
  * an override scoped to that one flag's factory call.
  */
-private const val BOOLEAN_FLAG_FACTORY = "Lnxs;->a(Ljava/lang/String;Z)Lnxp;"
+private const val BOOLEAN_FLAG_FACTORY = "Lodl;->a(Ljava/lang/String;Z)Lodi;"
 
 /** How far after the name the factory call may sit before this stops looking like the triple. */
 private const val FACTORY_WINDOW = 5
@@ -272,7 +272,7 @@ private fun MutableMethod.isolateAndFlip(
  * which is the approach both long-flag rewrites should have used from the start.
  */
 internal fun BytecodePatchContext.flagHolderClinit(flag: String): MutableMethod {
-    val longFactory = "Lnxs;->c(Ljava/lang/String;J)Lnxp;"
+    val longFactory = "Lodl;->c(Ljava/lang/String;J)Lodi;"
     val holder = methodsMatching { method ->
         if (method.name != "<clinit>") return@methodsMatching false
         val body = method.implementation?.instructions?.toList() ?: return@methodsMatching false

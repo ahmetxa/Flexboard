@@ -15,7 +15,7 @@ import dev.jz6.flexboard.patches.shared.basePatch
  * The first estimate for this feature assumed Flexboard would have to capture the deleted text
  * itself and reinsert it. It does not. Gboard already:
  *
- *  - **records the text.** `SCRUB_DELETE_FINISH` calls `Lomu;->a(I)`, which performs the deletion
+ *  - **records the text.** `SCRUB_DELETE_FINISH` calls `Loto;->a(I)`, which performs the deletion
  *    and *returns what it removed*, and the handler stores that in the undo slot
  *    (`LatinIme->y:Lqyc;`). The words a swipe deleted are sitting there when the finger lifts.
  *  - **knows how to put it back.** The stock `UNDO_MULTI_DELETION` handler pulls the slot and
@@ -27,9 +27,9 @@ import dev.jz6.flexboard.patches.shared.basePatch
  *
  * ## Why a positive count is the right trigger
  *
- * `Lomu;->e(I)` opens with `count = Math.min(0, count)`, so a rightward scrub clamps to zero and
+ * `Loto;->e(I)` opens with `count = Math.min(0, count)`, so a rightward scrub clamps to zero and
  * deletes nothing — the gesture is already an established no-op, and nothing is being taken away by
- * giving it a meaning. The clamp lives inside `Lomu;`, not in the event, so the signed count still
+ * giving it a meaning. The clamp lives inside `Loto;`, not in the event, so the signed count still
  * reaches the finish handler intact and `count > 0` *is* "the user swiped right".
  *
  * The obvious alternative — "the scrub finished having deleted nothing" — would also fire on a

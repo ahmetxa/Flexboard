@@ -8,7 +8,7 @@ rule. This scans for the property that actually separated them.
 
 Two signals, and they are not equal:
 
-  unread   The flag's Lnxp; object is sput into a field that no instruction anywhere reads.
+  unread   The flag's Lodi; object is sput into a field that no instruction anywhere reads.
            Nothing can consume the value, so flipping the default cannot change behaviour.
            This is a proof, not a heuristic -- the only escape is reflection, which R8-shrunk
            Gboard does not use to read its own flag fields.
@@ -46,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dexlib
 import dalvik_dis as ddis
 
-BOOLEAN_FACTORY = "Lnxs;->a(Ljava/lang/String;Z)Lnxp;"
+BOOLEAN_FACTORY = "Lodl;->a(Ljava/lang/String;Z)Lodi;"
 FACTORY_WINDOW = 6
 
 # Names that mean "this is configured from a server, not compiled in".
