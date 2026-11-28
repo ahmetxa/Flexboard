@@ -230,8 +230,10 @@ private fun MutableMethod.raiseClamp() {
     // The lower bound is left alone (its register is reused as a getDimension index further down),
     // so the reject path staying intact is a precondition rather than an incidental.
     val lowerBound = instructions[ceilingIndex + 2]
-    check(lowerBound.opcodeName() == "IF_LT") {
-        "The upper-bound test in $descriptor is not followed by IF_LT but by " +
+    // 18.0.3 rejects below the bound with IF_LT; 18.6.3 writes the same test inverted as IF_GE,
+    // falling through to the attribute value. Either way the bound itself is untouched.
+    check(lowerBound.opcodeName() == "IF_LT" || lowerBound.opcodeName() == "IF_GE") {
+        "The upper-bound test in $descriptor is not followed by IF_LT or IF_GE but by " +
             "${lowerBound.opcodeName()} — the lower bound this patch relies on leaving alone is gone"
     }
 
