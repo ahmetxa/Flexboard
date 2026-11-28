@@ -1,3 +1,11 @@
+# [2.5.3-dev.0](https://github.com/ahmetxa/Flexboard/compare/v2.5.0...v2.5.3-dev.0) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.0 for a port test bundle
+* **Gboard:** Point the flag-factory test fixture at the 18.6.3 factory
+* **Gboard:** Use the platform classpath separator in the arsclib shim
+* **Gboard:** Port patch descriptors to Gboard 18.6.3 (WIP)
+* **Gboard:** chore: bump com.google.code.gson:gson from 2.14.0 to 2.15.0
+
 # [2.5.0](https://github.com/JZ6/Flexboard/compare/v2.4.2...v2.5.0) (2026-10-09)
 
 * **Gboard:** feat: remove Hidden Features (unconfirmed)
