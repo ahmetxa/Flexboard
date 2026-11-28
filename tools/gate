@@ -143,8 +143,8 @@ if [ -n "${FLEXBOARD_BUNDLE:-}" ]; then
     elif ! have_apk; then
         stale_reason="gboard.apk and gboard-apk/ are needed to apply a bundle, and are not here"
     else
-        FLEXBOARD_BUNDLE="$(cd "$(dirname "$match")" && pwd)/$(basename "$match")"
-        work_dir="$(mktemp -d)"
+        FLEXBOARD_BUNDLE="$(python3 -c "import os,sys;print(os.path.realpath(sys.argv[1]).replace(os.sep,'/'))" "$match")"
+        work_dir="$(python3 -c "import os,tempfile;print(tempfile.mkdtemp().replace(os.sep,'/'))")"
         if [ "${FLEXBOARD_KEEP_OUTPUT:-0}" != 1 ]; then
             trap 'rm -rf "$work_dir"' EXIT
         else
