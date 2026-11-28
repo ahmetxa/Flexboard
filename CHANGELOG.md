@@ -1,3 +1,9 @@
+# [2.5.3-dev.3](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.2...v2.5.3-dev.3) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.3
+* **Gboard:** Move the LatinIme event dispatcher to p and 36 registers
+* **Gboard:** Match the 18.6.3 bypass runner pin and the scrub dispatch name
+
 # [2.5.3-dev.2](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.1...v2.5.3-dev.2) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.2
