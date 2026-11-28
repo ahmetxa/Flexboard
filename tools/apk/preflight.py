@@ -78,8 +78,8 @@ BINDINGS = {
     'scrub_state': 'Loto;',
     'undo_slot': 'Lqyc;',
     'committable': 'Lojt;',
-    'sigcheck': 'Lrpv;',
-    'sigcheck_runner': 'Lmm;',
+    'sigcheck': 'Lrzu;',
+    'sigcheck_runner': 'Lme;',
     'toolbar_module': 'Lmpw;',
     'bar_controller': 'Lmpq;',
     'toolbar_module_base': 'Loaw;',
@@ -164,7 +164,7 @@ EXPECTED = {
         (0x7f140937, 'pref_key_enable_grammar_checker'),
         (0x7f14095a, 'enable_smart_reply'),
     ],
-    'sigcheck_runner_registers': 18,
+    'sigcheck_runner_registers': 15,
     'undo_scratch': [2, 3],
     'clamp_scratch': [5, 7, 9],
     'stock_start_keycode': 67,
@@ -2043,7 +2043,7 @@ def run(dl, apk=None):
         check('settings: exactly one reader of the layout id', len(reads) == 1, str(reads))
 
     # ---- bypass only the self-check call; the exported debug provider must keep using the
-    # original verifier. Pin the bytecode seam, not the returns inside Lrpv; (no longer edited).
+    # original verifier. Pin the bytecode seam, not the returns inside Lrzu; (no longer edited).
     sig_call = f'{B["sigcheck"]}->a({CONTEXT}Ljava/lang/String;)Z'
     c, ins = body(dl, f'{B["sigcheck_runner"]}->run()V')
     if check('bypass: own-startup runner exists', ins is not None):

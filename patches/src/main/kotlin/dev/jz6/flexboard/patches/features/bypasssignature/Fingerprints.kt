@@ -5,7 +5,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 
 /** The signature check is pinned so an unexpected Gboard build fails before editing the caller. */
 internal fun signatureCheckFingerprint() = Fingerprint(
-    definingClass = "Lrpv;",
+    definingClass = "Lrzu;",
     name = "a",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"),
@@ -14,7 +14,7 @@ internal fun signatureCheckFingerprint() = Fingerprint(
 
 /** The *self-check* call site, not the exported debug provider's other call site. */
 internal fun signatureSelfCheckFingerprint() = Fingerprint(
-    definingClass = "Lmm;",
+    definingClass = "Lme;",
     name = "run",
     parameters = emptyList(),
     returnType = "V",
