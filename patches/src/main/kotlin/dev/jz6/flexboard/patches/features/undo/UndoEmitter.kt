@@ -24,7 +24,7 @@ import dev.jz6.flexboard.patches.shared.validateScratchRegisters
  * the *scratch* choice rests on knowing what the rest of the handler and the epilogue do with
  * v1–v3, which is a property of this build. Failing loudly beats guessing in a 34-register method.
  */
-private const val HANDLE_EVENT_REGISTER_COUNT = 34
+private const val HANDLE_EVENT_REGISTER_COUNT = 36
 
 /** How far back from the sole `Loto;->a(I)` call the handler's own prologue can be. */
 private const val ANCHOR_SEARCH_WINDOW = 12
