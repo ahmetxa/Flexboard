@@ -17,7 +17,7 @@ import org.w3c.dom.NodeList
  * than replacing it. Both keyboards stay available in the keyboard picker.
  *
  * Thirteen manifest values embed the package name — the root `package`, two permissions, a
- * deeplink host, a receiver permission and eight provider authorities. Every one has to move
+ * deeplink host, a receiver permission and nine provider authorities. Every one has to move
  * together: a provider authority left on the original value collides with the installed official
  * Gboard and the install fails outright.
  *
@@ -138,6 +138,7 @@ private val RENAME_MAPPINGS = listOf(
     androidMapping("provider", "authorities", "$GBOARD_PACKAGE_NAME.tracing"),
     androidMapping("provider", "authorities", "$GBOARD_PACKAGE_NAME.wdb"),
     androidMapping("provider", "authorities", "$GBOARD_PACKAGE_NAME.mlkitinitprovider"),
+    androidMapping("provider", "authorities", "$GBOARD_PACKAGE_NAME.androidx-startup"),
 )
 
 /**
