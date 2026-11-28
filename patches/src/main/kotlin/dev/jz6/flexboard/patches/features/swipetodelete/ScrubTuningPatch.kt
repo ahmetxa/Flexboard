@@ -108,8 +108,14 @@ internal const val MAX_WORDS_NO_LIMIT = 10
  */
 internal const val MAX_WORDS_MIN = 1
 
-/** `regs=11, ins=4` — asserted so the scratch register below is provably the one that was read. */
-private const val ENGINE_CONSTRUCTOR_REGISTER_COUNT = 11
+/**
+ * `regs=10, ins=4` in 18.6.3 (`regs=11` in 18.0.3, where the forwarded call started at v1). Asserted
+ * so the scratch register below is provably the one that was read.
+ */
+private const val ENGINE_CONSTRUCTOR_REGISTER_COUNT = 10
+
+/** `this` plus the three constructor arguments. */
+private const val ENGINE_CONSTRUCTOR_PARAMETER_WORDS = 4
 
 /** `this`, Context, Lqcq;, Lqcu;, and the wide delay — six registers. */
 private const val ENGINE_CONSTRUCTOR_ARGUMENT_REGISTERS = 6
@@ -168,11 +174,18 @@ private fun MutableMethod.substituteHoldDelay(context: BytecodePatchContext) {
     val configRegister = forward.invokeRegisterAt(3)
     val delayRegister = forward.invokeRegisterAt(4)
 
-    // The registers below the forwarded call's range are the locals that computed the stock delay;
-    // with the frame pinned above, the lowest of them holds nothing live by this point.
-    val scratchRegister = forward.invokeRegisterAt(0) - 1
-    check(scratchRegister >= 0) {
-        "No register below the forwarded engine constructor call to borrow as scratch"
+    // In 18.6.3 the forwarded call starts at v0, so nothing sits below it. The first parameter
+    // register is free instead: the forwarding moves have already copied `this` out of it, and the
+    // only instruction after the call is the return, so nothing reads it past this point.
+    val scratchRegister = ENGINE_CONSTRUCTOR_REGISTER_COUNT - ENGINE_CONSTRUCTOR_PARAMETER_WORDS
+    val callRange = forward.invokeRegisterAt(0) until
+        forward.invokeRegisterAt(0) + ENGINE_CONSTRUCTOR_ARGUMENT_REGISTERS
+    check(scratchRegister !in callRange) {
+        "The scratch register v$scratchRegister lies inside the forwarded call's range"
+    }
+    check(instructions.drop(forwardIndex + 1).all { it.opcodeName() == "RETURN_VOID" }) {
+        "Instructions follow the forwarded engine constructor call other than the return, so " +
+            "the parameter register borrowed as scratch may still be live"
     }
 
     // This emission had no register validation of any kind, in either language: no distinctness
