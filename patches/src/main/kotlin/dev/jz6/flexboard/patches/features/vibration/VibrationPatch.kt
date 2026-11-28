@@ -79,10 +79,11 @@ private fun MutableMethod.assertModeSelectorShape() {
             "not the mode selector, so refusing to blank it"
     }
 
+    // 18.6.3's R8 merges the mode returns into a single `return` reached by gotos, so the return
+    // count says nothing about the modes; the three literal loads below are what identify them.
     val returns = body.count { it.opcodeName().startsWith("RETURN") }
-    check(returns >= 3) {
-        "$VIBRATION_MODE_CLASS->b(Context)I has $returns return sites, expected at least 3 (one " +
-            "per mode) — this is not the mode selector, so refusing to blank it"
+    check(returns >= 1) {
+        "$VIBRATION_MODE_CLASS->b(Context)I has no return at all, so refusing to blank it"
     }
     val modes = body.filter { it.opcodeName() == "CONST_4" || it.opcodeName() == "CONST_16" }
         .mapNotNull { (it as? NarrowLiteralInstruction)?.narrowLiteral }
