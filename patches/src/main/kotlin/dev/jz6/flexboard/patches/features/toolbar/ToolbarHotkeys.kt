@@ -5,6 +5,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import dev.jz6.flexboard.patches.shared.methodsMatching
@@ -80,7 +81,8 @@ internal fun BytecodePatchContext.emitNativeHotkeys(builder: AccessPointBuilder)
  * module's held controller field). Everything else — the guard, the builder chain, the label —
  * is one template, so a fix to the block shape cannot land in one site and not the other.
  *
- * Registers are fixed per site and both sites use scratch {v0,v1,v2,v4} only, disjoint from the
+ * Registers are fixed per site. The constructor site uses scratch {v0,v1,v2,v4}; the refresh site
+ * uses {v0,v1,v3,v4,v6}, which is all it can take in an 8-register method. Each set is disjoint from the
  * pinned parameters of either hook (validated next to each insertion).
  */
 private class HotkeySite(
@@ -120,9 +122,9 @@ private fun hotkeyRefreshSite(controllerField: String) = HotkeySite(
         move-result-object v1
     """.trimIndent(),
     ctx = "v1",
-    guard = "v0",
-    arg = "v2",
-    ordinal = "v4",
+    guard = "v4",
+    arg = "v3",
+    ordinal = "v6",
     tailLoad = "iget-object v1, p0, $controllerField",
     receiver = "v1",
 )
@@ -267,9 +269,17 @@ internal fun BytecodePatchContext.emitHotkeyRefresh(builder: AccessPointBuilder)
     // The other two emitters validate their scratch set; this one used to only assert the register
     // count, which does not rule out a collision. At 14 registers with 6 arguments the parameters
     // occupy v8..v13, leaving v0/v1/v2/v4 as locals that are dead at the return.
+    // The refresh is spliced before the tail return, and nothing follows it but that return. So the
+    // only registers it must leave alone are `this` (the block reloads its Context and controller
+    // from it) and the returned value. Every other register is dead there, which is why the block
+    // can use v0, v1, v3, v4 and v6 even though the parameters occupy v2..v7.
+    val thisRegister = START_INPUT_REGISTER_COUNT - START_INPUT_ARGUMENT_COUNT
+    val returnRegister = (start.implementation!!.instructions.toList().last {
+        it.opcodeName().startsWith("RETURN")
+    } as OneRegisterInstruction).registerA
     validateScratchRegisters(
-        scratch = listOf(0, 1, 2, 4),
-        avoid = (START_INPUT_REGISTER_COUNT - START_INPUT_ARGUMENT_COUNT until START_INPUT_REGISTER_COUNT).toList(),
+        scratch = listOf(0, 1, 3, 4, 6),
+        avoid = listOf(thisRegister, returnRegister),
         what = startDescriptor,
         registerCount = START_INPUT_REGISTER_COUNT,
     )

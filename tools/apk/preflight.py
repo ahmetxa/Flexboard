@@ -2557,8 +2557,9 @@ def run(dl, apk=None):
                           f'{cr} vs {cmp_regs}')
                     # The patch deliberately leaves the lower bound alone -- its register is reused
                     # further down as the getDimension index -- so its survival is a precondition.
+                    # 18.0.3 rejects below the bound with if-lt; 18.6.3 writes it inverted as if-ge.
                     check('toolbar: the lower bound is still tested',
-                          ins[ci + 2][1] == 'if-lt', ins[ci + 2][1])
+                          ins[ci + 2][1] in ('if-lt', 'if-ge'), ins[ci + 2][1])
 
     # ---- vibration
     #
