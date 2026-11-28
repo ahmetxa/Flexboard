@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-28T20:53:35",
-  "description": "## 2.5.3-dev.2\n\n- Bump version to 2.5.3-dev.2\n- Track the 18.6.3 signature check and its runner\n- Borrow a parameter register for the scrub hold delay in 18.6.3",
-  "download_url": "https://github.com/ahmetxa/Flexboard/releases/download/v2.5.3-dev.2/patches-2.5.3-dev.2.mpp",
+  "created_at": "2026-11-28T21:03:32",
+  "description": "## 2.5.3-dev.3\n\n- Bump version to 2.5.3-dev.3\n- Move the LatinIme event dispatcher to p and 36 registers\n- Match the 18.6.3 bypass runner pin and the scrub dispatch name",
+  "download_url": "https://github.com/ahmetxa/Flexboard/releases/download/v2.5.3-dev.3/patches-2.5.3-dev.3.mpp",
   "signature_download_url": "",
-  "version": "2.5.3-dev.2"
+  "version": "2.5.3-dev.3"
 }
