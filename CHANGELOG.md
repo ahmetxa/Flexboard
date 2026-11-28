@@ -1,3 +1,10 @@
+# [2.5.3-dev.4](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.3...v2.5.3-dev.4) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.4
+* **Gboard:** Rename the androidx-startup provider authority in the package rename
+* **Gboard:** Expect the 36-register dispatcher in the undo emitter
+* **Gboard:** Accept the merged return shape of the vibration mode selector
+
 # [2.5.3-dev.3](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.2...v2.5.3-dev.3) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.3
