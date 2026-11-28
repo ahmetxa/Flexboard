@@ -230,7 +230,7 @@ def decode_tree(jar, classes, apk):
     tmp = out.with_suffix(".tmp")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    run(["java", "-cp", f"{jar}:{classes}", "ArsclibRoundTrip", "decode", str(apk), str(tmp)],
+    run(["java", "-cp", f"{jar}{os.pathsep}{classes}", "ArsclibRoundTrip", "decode", str(apk), str(tmp)],
         "decode", timeout=1800)
     package_dir = tmp / "resources"
     if not package_dir.is_dir():
@@ -507,7 +507,7 @@ def encode_proof(jar, classes, scratch):
     out.unlink(missing_ok=True)
     print("encode: rebuilding the full resource table (this is the stage that killed dev.3/4)")
     proc = subprocess.run(
-        ["java", "-cp", f"{jar}:{classes}", "ArsclibRoundTrip", "encode", str(scratch), str(out)],
+        ["java", "-cp", f"{jar}{os.pathsep}{classes}", "ArsclibRoundTrip", "encode", str(scratch), str(out)],
         capture_output=True, text=True, timeout=1800)
     if proc.returncode != 0 or not out.exists():
         tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-20:])
