@@ -105,13 +105,13 @@ private fun MutableMethod.resolveStockUndo(): StockUndo {
         reference != null && RECOMMIT_PATTERN.matches(reference.toString())
     }
     val (recommitIndex, recommitInstruction) = anchors.sole {
-        "Expected exactly one `$ABSTRACT_IME->…(L…;Z)V` call in $LATIN_IME->q — the stock undo's " +
+        "Expected exactly one `$ABSTRACT_IME->…(L…;Z)V` call in $LATIN_IME->p — the stock undo's " +
             "re-commit — but found $it. Gboard's own undo no longer re-commits the way " +
             "this patch mirrors, so emitting a call here would be guessing at which method puts " +
             "the text back."
     }
     check(recommitInstruction.opcodeName() == "INVOKE_VIRTUAL") {
-        "The stock re-commit in $LATIN_IME->q is no longer invoke-virtual"
+        "The stock re-commit in $LATIN_IME->p is no longer invoke-virtual"
     }
     val recommit = (recommitInstruction as ReferenceInstruction).reference.toString()
     val committableText = RECOMMIT_PATTERN.matchEntire(recommit)!!.groupValues[1]
@@ -125,7 +125,7 @@ private fun MutableMethod.resolveStockUndo(): StockUndo {
         reference?.returnType == OPTIONAL
     } ?: error(
         "No call returning $OPTIONAL within $RECOMMIT_SEARCH_WINDOW instructions before the " +
-            "re-commit in $LATIN_IME->q — the stock undo no longer reads the slot through an " +
+            "re-commit in $LATIN_IME->p — the stock undo no longer reads the slot through an " +
             "Optional, so the slot cannot be identified from here",
     )
     val get = (instructions[getIndex] as ReferenceInstruction).reference.toString()
@@ -157,7 +157,7 @@ private fun MutableMethod.resolveStockUndo(): StockUndo {
         }
     } ?: error(
         "Nothing loads v$slotRegister with an `iget-object` before the Optional getter in " +
-            "$LATIN_IME->q, so the field holding the undo slot cannot be identified",
+            "$LATIN_IME->p, so the field holding the undo slot cannot be identified",
     )
     check(slotField.endsWith(":$slotType")) {
         "The field loading the slot register is $slotField, which is not a $slotType"
@@ -199,10 +199,10 @@ private fun MutableMethod.callOnRegister(
 private inline fun IntProgression.firstNonNullOf(
     onMissing: String,
     transform: (Int) -> String?,
-): String = firstNotNullOfOrNull(transform) ?: error("$onMissing in $LATIN_IME->q")
+): String = firstNotNullOfOrNull(transform) ?: error("$onMissing in $LATIN_IME->p")
 
 internal fun MutableMethod.undoOnRightwardScrub() {
-    assertRegisterCount(HANDLE_EVENT_REGISTER_COUNT, "$LATIN_IME->q")
+    assertRegisterCount(HANDLE_EVENT_REGISTER_COUNT, "$LATIN_IME->p")
 
     // Read out of Gboard's own undo handler rather than pinned. Four of these share a signature
     // with siblings on the same class, so a written-down letter is exactly what fails silently.
@@ -212,7 +212,7 @@ internal fun MutableMethod.undoOnRightwardScrub() {
     // instruction stream, so it is anchored on the one call that is unique to it instead.
     val takeText = instructions.withIndex().filter { (_, it) -> it.callsMethod(SCRUB_STATE_TAKE_TEXT) }
     val takeTextIndex = takeText.sole {
-        "Expected exactly one call to $SCRUB_STATE_TAKE_TEXT in $LATIN_IME->q, found " +
+        "Expected exactly one call to $SCRUB_STATE_TAKE_TEXT in $LATIN_IME->p, found " +
             "$it — SCRUB_DELETE_FINISH can no longer be told apart from its siblings"
     }.index
 
@@ -306,7 +306,7 @@ internal fun MutableMethod.undoOnRightwardScrub() {
     validateScratchRegisters(
         scratch = SCRATCH_REGISTERS,
         avoid = listOf(countRegister, thisRegister, flagRegister, 12, 13),
-        what = "$LATIN_IME->q",
+        what = "$LATIN_IME->p",
         registerCount = HANDLE_EVENT_REGISTER_COUNT,
     )
 

@@ -101,7 +101,7 @@ internal const val SCRUB_STATE_TAKE_TEXT = "Loto;->a(I)Ljava/lang/CharSequence;"
  */
 internal fun latinImeHandleEventFingerprint() = Fingerprint(
     definingClass = LATIN_IME,
-    name = "q",
+    name = "p",
     parameters = listOf("Loak;"),
     returnType = "Z",
 )

@@ -34,7 +34,7 @@ internal const val REVERT_AUTO_CORRECTION = -10076
 /** Physical-keyboard delete-word: the one stock path that asks the decoder for a revert. */
 private const val DELETE_WORD = -10133
 
-private const val HANDLE_EVENT_REGISTERS = 34
+private const val HANDLE_EVENT_REGISTERS = 36
 
 // The physical-keyboard revert, as LatinIme->q runs it on 18.0.3. Every reference is asserted
 // against the stock block before the copy is emitted, so a moved letter fails the patch.
@@ -110,7 +110,7 @@ private const val EXIT = "flexboard_revert_exit"
  */
 internal fun BytecodePatchContext.routeRevertsToTheDecoder() {
     val method = latinImeHandleEventFingerprint().method
-    val what = "$LATIN_IME->q"
+    val what = "$LATIN_IME->p"
     val registerCount = method.assertRegisterCount(HANDLE_EVENT_REGISTERS, what)
 
     checkFieldExists(INPUT_STATE, "the IME's input state")
