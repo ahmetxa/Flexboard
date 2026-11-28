@@ -167,7 +167,7 @@ fun scrubEngineConstructorFingerprint() = Fingerprint(
  */
 fun scrubDispatchFingerprint() = Fingerprint(
     definingClass = SCRUB_MOTION_EVENT_HANDLER,
-    name = "r",
+    name = "q",
     parameters = listOf("Landroid/view/MotionEvent;", "Z"),
     returnType = "V",
 )

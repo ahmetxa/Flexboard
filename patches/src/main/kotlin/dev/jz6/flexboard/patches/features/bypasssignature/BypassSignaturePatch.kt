@@ -70,7 +70,7 @@ private const val SIGNATURE_CHECK = "Lrzu;->a(Landroid/content/Context;Ljava/lan
 private const val SELF_CHECK = "Lme;->run()V"
 private const val GET_PACKAGE_NAME = "Landroid/content/Context;->getPackageName()Ljava/lang/String;"
 private const val SELF_CHECK_ERROR = "APK is signed by unrecognized certificates: "
-private const val SELF_CHECK_REGISTERS = 18
+private const val SELF_CHECK_REGISTERS = 15
 
 private fun MutableMethod.bypassOwnStartupCheck() {
     assertRegisterCount(SELF_CHECK_REGISTERS, SELF_CHECK)
