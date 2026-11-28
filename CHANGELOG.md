@@ -1,3 +1,9 @@
+# [2.5.3-dev.2](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.1...v2.5.3-dev.2) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.2
+* **Gboard:** Track the 18.6.3 signature check and its runner
+* **Gboard:** Borrow a parameter register for the scrub hold delay in 18.6.3
+
 # [2.5.3-dev.1](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.0...v2.5.3-dev.1) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.1
