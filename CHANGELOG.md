@@ -1,3 +1,9 @@
+# [2.5.3-dev.1](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.0...v2.5.3-dev.1) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.1
+* **Gboard:** Accept the inverted lower-bound test in the capacity patch
+* **Gboard:** gate: give the Windows JVM native paths for the bundle and work dir
+
 # [2.5.3-dev.0](https://github.com/ahmetxa/Flexboard/compare/v2.5.0...v2.5.3-dev.0) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.0 for a port test bundle
