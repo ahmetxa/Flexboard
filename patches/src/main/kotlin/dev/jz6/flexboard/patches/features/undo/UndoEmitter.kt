@@ -33,24 +33,15 @@ private const val NOT_RIGHTWARD_LABEL = "flexboard_not_rightward"
 private const val UNDO_DONE_LABEL = "flexboard_undo_done"
 
 /**
- * Registers the emitted block borrows.
+ * Registers the emitted block borrows (`slot`, `value`, `falseFlag`).
  *
- * Safe because every one of them is written before it is next read, on both paths out of here:
- * the stock finish path rewrites v1 immediately (the `LatinIme->U:Loto;` read), v2 at the
- * `Loto;->b:Z` read and v3 as the high half of the `z()J` result; and the handled path runs the
- * epilogue, which writes v0/v1 (`move-result-wide`), v2 (`AbstractIme->X()`) and v3 (`sget-object`)
- * before reading any of them. The two branches the finish path can still take — the empty-text exit
- * and the no-`Lftq;` exit — both join the epilogue without reading v2 or v3 first.
- *
- * The epilogue *does* read v4 (the handled flag), v9, v10 (the return value) and the wide pair
- * v12/v13, so
- * none of those may be touched.
- *
- * **Re-derived for Gboard 18, not carried over.** The dispatcher dropped from 36 to 34 registers,
- * which reshuffles everything this argument rests on; v2 and v3 happen to remain free, but that is
- * a result of re-reading the method rather than an assumption inherited from 17.7.7.
+ * Derived from CFG liveness (`preflight.live_free`) on `LatinIme->p(Loak;)Z` (18.6.3, 36
+ * registers): at the `if-nez` insertion point (`pc 2649`), live registers are `{0, 1, 2, 3, 8, 9,
+ * 12, 13}` (`v2` holds `Lfxy;`, read at `pc 3059`; `v3` is the suppression flag); at the handled
+ * exit (`pc 3087`), only `{9, 12, 13}` are live. `v4`, `v5`, and `v6` are dead at both sites and
+ * fit within the 4-bit nibble range (`< 16`) required by `35c` `invoke-virtual` calls.
  */
-private val SCRATCH_REGISTERS = listOf(2, 3)
+private val SCRATCH_REGISTERS = listOf(4, 5, 6)
 
 /*
  * `flexboard_undo_enabled` used to live here, as a switch on Flexboard's settings screen.
@@ -105,7 +96,7 @@ private fun MutableMethod.resolveStockUndo(): StockUndo {
         reference != null && RECOMMIT_PATTERN.matches(reference.toString())
     }
     val (recommitIndex, recommitInstruction) = anchors.sole {
-        "Expected exactly one `$ABSTRACT_IME->…(L…;Z)V` call in $LATIN_IME->p — the stock undo's " +
+        "Expected exactly one `$ABSTRACT_IME->…(L…;ZZ)V` call in $LATIN_IME->p — the stock undo's " +
             "re-commit — but found $it. Gboard's own undo no longer re-commits the way " +
             "this patch mirrors, so emitting a call here would be guessing at which method puts " +
             "the text back."
@@ -219,46 +210,37 @@ internal fun MutableMethod.undoOnRightwardScrub() {
     // The handler's prologue, found by its shape rather than by the field's name:
     //
     //     move-result   vCount            <- the signed word count
-    //     iget-boolean  vFlag, vThis, ?   <- the suppression flag, whatever it is called
+    //     iget-object   vState, vThis, ?  <- LatinIme->R:Loto;
+    //     iget-boolean  vFlag, vState, ?  <- Loto;->b:Z (suppression flag)
     //     if-nez        vFlag, :handled
-    //
-    // **The name is an output here, not an input.** It was `AbstractIme->N:Z` on 17.7.7 and is `O`
-    // on 18, because Gboard 18 inserted a field and shifted every letter from `C` down one — while
-    // `N` went on existing as an unrelated boolean. Matching on the descriptor would have found
-    // nothing and failed loudly, which is survivable; the danger is the other direction, where a
-    // letter still resolves and reads the wrong field. Three instructions in a row is a far more
-    // stable identifier than any letter, so the field is read off whatever sits in that position.
     val flagCandidates =
-        (takeTextIndex - 1 downTo maxOf(1, takeTextIndex - ANCHOR_SEARCH_WINDOW))
+        (takeTextIndex - 1 downTo maxOf(2, takeTextIndex - ANCHOR_SEARCH_WINDOW))
             .filter {
-                instructions[it].opcodeName() == "IGET_BOOLEAN" &&
-                    instructions[it - 1].opcodeName() == "MOVE_RESULT" &&
+                instructions[it - 2].opcodeName() == "MOVE_RESULT" &&
+                    instructions[it - 1].opcodeName() == "IGET_OBJECT" &&
+                    instructions[it].opcodeName() == "IGET_BOOLEAN" &&
                     instructions[it + 1].opcodeName() == "IF_NEZ"
             }
     val flagIndex = flagCandidates.sole {
-        "Expected exactly one `move-result` / `iget-boolean` / `if-nez` run within " +
-            "$ANCHOR_SEARCH_WINDOW instructions before $SCRUB_STATE_TAKE_TEXT, found " +
+        "Expected exactly one `move-result` / `iget-object` / `iget-boolean` / `if-nez` run " +
+            "within $ANCHOR_SEARCH_WINDOW instructions before $SCRUB_STATE_TAKE_TEXT, found " +
             "$it — the SCRUB_DELETE_FINISH prologue has changed shape, and the " +
             "suppression flag can no longer be told apart from its neighbours by position"
     }
 
+    val countMove = instructions[flagIndex - 2]
+    check(countMove.opcodeName() == "MOVE_RESULT") {
+        "Expected `move-result` before the scrub-state read, found `${countMove.opcode.name}`"
+    }
+    val countRegister = (countMove as OneRegisterInstruction).registerA
+
+    val stateRead = instructions[flagIndex - 1] as TwoRegisterInstruction
+    val stateRegister = stateRead.registerA
+    val thisRegister = stateRead.registerB
+
     val flagRead = instructions[flagIndex] as TwoRegisterInstruction
     val flagRegister = flagRead.registerA
-
-    // Emitted below to restore the flag, so it must be the field that was actually read here.
-    // Deliberately not compared against a constant: pinning it again as an assertion would fail a
-    // patch whose derivation had worked perfectly, which is the opposite of the point.
     val suppressedField = flagRead.fieldDescriptor()
-
-    // Gboard reads the flag off an IME register, but that register can be a local copy of p0
-    // (v9 on 18.0.3), not p0 itself. Prove its LatinIme type from the immediate stock path below.
-    //
-    // This patch used to reach the IME's `Context` through a field on `AbstractIme` in order to
-    // read an on/off preference, and that whole apparatus is gone: undo is unconditional, so there
-    // is no preference to read and nothing here is handed to the preference store. The derivation
-    // is kept in `docs/motion-event-handlers.md` rather than in code, because it was expensive to
-    // establish and would be needed again if the toggle ever came back.
-    val thisRegister = flagRead.registerB
 
     val test = instructions[flagIndex + 1]
     check(test.opcodeName() == "IF_NEZ") {
@@ -270,34 +252,29 @@ internal fun MutableMethod.undoOnRightwardScrub() {
         "The `if-nez` tests v$testedRegister, not the suppression flag in v$flagRegister"
     }
 
-    // The count is whatever `La;->W(event)` left immediately before the flag read.
-    val countMove = instructions[flagIndex - 1]
-    check(countMove.opcodeName() == "MOVE_RESULT") {
-        "Expected `move-result` before the read of $suppressedField, found " +
-            "`${countMove.opcode.name}` — cannot locate the signed word count"
-    }
-    val countRegister = (countMove as OneRegisterInstruction).registerA
-
-    // The field is declared on LatinIme. Its stock read immediately after the if-nez is a local
-    // proof that v9 holds LatinIme on this path, unlike a read anywhere else in this method.
+    // The slot field is declared on LatinIme, and the scrub-state field read right here is a
+    // direct local proof that `thisRegister` holds LatinIme and `stateRegister` holds the scrub
+    // state whose suppression flag is tested immediately after.
     val slotOwner = stock.slotField.substringBefore("->")
     check(slotOwner == LATIN_IME) {
         "The undo slot moved to $slotOwner; the nearby LatinIme field read needs re-derivation"
     }
-    val nearbyOwnerReads = (flagIndex + 2 until minOf(takeTextIndex, flagIndex + 6))
-        .filter { index ->
-            instructions[index].fieldReferenceOrNull()?.definingClass == slotOwner &&
-                (instructions[index] as? TwoRegisterInstruction)?.registerB == thisRegister
-        }
-    check(nearbyOwnerReads.isNotEmpty() &&
-          (flagIndex + 1 until nearbyOwnerReads.first()).none { index ->
-              thisRegister in instructions[index].destinationRegistersOrEmpty()
-          }) {
-        "The stock path near the suppression flag does not read a $slotOwner field from " +
-            "v$thisRegister before it changes; the emitted slot read lacks a local type proof"
+    val scrubStateClass = SCRUB_STATE_TAKE_TEXT.substringBefore("->")
+    check(
+        stateRead.fieldReferenceOrNull()?.definingClass == slotOwner &&
+            stateRead.fieldDescriptor().endsWith(":$scrubStateClass"),
+    ) {
+        "Expected `${stateRead.fieldDescriptor()}` to load $scrubStateClass off $slotOwner"
+    }
+    check(
+        flagRead.registerB == stateRegister &&
+            flagRead.fieldReferenceOrNull()?.definingClass == scrubStateClass,
+    ) {
+        "Expected $suppressedField to be read off v$stateRegister ($scrubStateClass), " +
+            "found v${flagRead.registerB}"
     }
 
-    val (slot, value) = SCRATCH_REGISTERS
+    val (slot, value, falseFlag) = SCRATCH_REGISTERS
 
     // The shared check rather than a local distinctness test. The hand-rolled version this replaces
     // caught collisions but not the nibble range, and the emission below includes a `35c` invoke,
@@ -305,23 +282,13 @@ internal fun MutableMethod.undoOnRightwardScrub() {
     // verify on a device, which is the one place this project cannot read the error from.
     validateScratchRegisters(
         scratch = SCRATCH_REGISTERS,
-        avoid = listOf(countRegister, thisRegister, flagRegister, 12, 13),
+        avoid = listOf(countRegister, stateRegister, thisRegister, flagRegister, 12, 13),
         what = "$LATIN_IME->p",
         registerCount = HANDLE_EVENT_REGISTER_COUNT,
     )
 
     // A leftward or empty scrub leaves on the first comparison with nothing touched, which is what
     // keeps Gboard's own path byte-identical in the common case.
-    //
-    // **The suppression flag is no longer borrowed.** While undo was a preference, the `true`
-    // fallback for `getBoolean` had to be staged somewhere, both scratch registers were already
-    // carrying the store and the key, and the flag register was the only slot left — so it was
-    // borrowed and then restored by re-reading the same field the prologue read. Getting that
-    // restore wrong would have told Gboard every delete finish was already handled and swallowed
-    // it. Removing the preference read removes the borrow, and with it the invariant: the only
-    // exit to `:$NOT_RIGHTWARD_LABEL` is now the first `if-lez`, reached before anything writes
-    // the flag. Every path that *does* write it ends at `:$UNDO_DONE_LABEL`, which sets it to 1 —
-    // the value a rightward scrub wants anyway.
     addInstructionsWithLabels(
         flagIndex + 1,
         """
@@ -339,7 +306,8 @@ internal fun MutableMethod.undoOnRightwardScrub() {
             move-result-object v$value
             check-cast v$value, ${stock.committableText}
             const/4 v$flagRegister, 0x1
-            invoke-virtual { v$thisRegister, v$value, v$flagRegister }, ${stock.recommit}
+            const/4 v$falseFlag, 0x0
+            invoke-virtual { v$thisRegister, v$value, v$flagRegister, v$falseFlag }, ${stock.recommit}
             invoke-virtual { v$slot }, ${stock.clear}
             :$UNDO_DONE_LABEL
             const/4 v$flagRegister, 0x1

@@ -8,23 +8,19 @@ import app.morphe.patcher.Fingerprint
  * helpers in `patches/shared/`.
  */
 
-/** Gboard's Latin IME. Its `q` is the event dispatcher every key and gesture ends up in. */
+/** Gboard's Latin IME. Its `p` is the event dispatcher every key and gesture ends up in. */
 internal const val LATIN_IME = "Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;"
 
-/** The IME base class, which owns both the suppression flag and the re-commit used to undo. */
+/** The IME base class, which owns the re-commit used to undo. */
 internal const val ABSTRACT_IME = "Lcom/google/android/libraries/inputmethod/ime/AbstractIme;"
 
 /*
- * The suppression flag — set while the IME is suppressing input — is deliberately **not** a constant
- * here. The stock `SCRUB_DELETE_FINISH` handler reads it and, when true, treats the event as handled
- * and does nothing, which is the branch this patch reuses to return without naming a target
- * instruction. `undoOnRightwardScrub` finds that read by the shape around it —
- * `move-result` / `iget-boolean` / `if-nez` — and takes the field descriptor from whatever is there.
- *
- * Writing the letter down is what this avoids. It was `AbstractIme->N:Z` on 17.7.7; Gboard 18
- * inserted a field and shifted every letter from `C` down one, so it is `O` on 18 — while `N` went
- * on existing as an unrelated boolean. A carried-over letter would have assembled, verified, and
- * silently tested the wrong field.
+ * The suppression flag — set while scrub delete is suppressed (`Loto;->b:Z`) — is deliberately
+ * **not** a constant here. The stock `SCRUB_DELETE_FINISH` handler reads it off `LatinIme->R:Loto;`
+ * and, when true, treats the event as handled and does nothing, which is the branch this patch
+ * reuses to return without naming a target instruction. `undoOnRightwardScrub` finds that read by
+ * the 4-instruction prologue before `Loto;->a(I)` — `move-result` / `iget-object` / `iget-boolean`
+ * / `if-nez` — and derives the fields from whatever is there.
  */
 
 // The old IME Context field and its hardcoded `B` letter were removed with undo's preference
@@ -37,12 +33,12 @@ internal const val ABSTRACT_IME = "Lcom/google/android/libraries/inputmethod/ime
  * deletion and returns the removed text, and the handler stores that text here. So the text a swipe
  * removed is sitting in this slot by the time the finger lifts, with no help from Flexboard.
  *
- * **Nothing about it is pinned here**, and the absence is the point. On 18.0.3 the slot is `Lqyc;`,
- * the field is `LatinIme->y`, and the three methods are `d()Z`, `a()Lj$/util/Optional;` and `c()V`
- * — but `d` shares `()Z` with two siblings and `c` shares `()V` with eight, so writing those letters
- * down buys a name that can move onto the wrong member without anything noticing. `resolveStockUndo`
- * reads all of them out of the handler that performs Gboard's own undo instead. These values are
- * recorded in this comment only so the next person has something to compare against.
+ * **Nothing about it is pinned here**, and the absence is the point. On 18.6.3 the slot is `Loso;`,
+ * the field is `LatinIme->d`, and the three methods are `d()Z`, `a()Lj$/util/Optional;` and `c()V`
+ * — so writing those letters down buys a name that can move onto the wrong member without anything
+ * noticing. `resolveStockUndo` reads all of them out of the handler that performs Gboard's own
+ * undo instead. These values are recorded in this comment only so the next person has something to
+ * compare against.
  */
 
 /**
@@ -66,7 +62,7 @@ internal const val ABSTRACT_IME = "Lcom/google/android/libraries/inputmethod/ime
 internal const val RECOMMIT_SEARCH_WINDOW = 40
 
 /**
- * `AbstractIme->…(L…;Z)V` — the shape of the re-commit, whatever it is called this build.
+ * `AbstractIme->…(L…;ZZ)V` — the shape of the re-commit, whatever it is called this build.
  *
  * Every `$` is written `\$`. Dex descriptors contain them (`Lj\$/util/Optional;` after desugaring),
  * and an unescaped one that happens to precede an identifier character is read by Kotlin as a
@@ -75,7 +71,7 @@ internal const val RECOMMIT_SEARCH_WINDOW = 40
 private const val DESCRIPTOR_CHARS = "A-Za-z0-9/_\$"
 internal val RECOMMIT_PATTERN = Regex(
     "^" + Regex.escape(ABSTRACT_IME) + "->[A-Za-z0-9_\$]+" +
-        "\\((L[$DESCRIPTOR_CHARS]+;)Z\\)V\$",
+        "\\((L[$DESCRIPTOR_CHARS]+;)ZZ\\)V\$",
 )
 
 /** Desugared, so the `$` is part of the type name rather than an inner-class separator. */

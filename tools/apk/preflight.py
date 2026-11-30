@@ -65,9 +65,9 @@ CONTEXT = 'Landroid/content/Context;'
 # A `35c` invoke encodes each register in a nibble, so it can only reach v0..v15.
 PACKED_INVOKE_REGISTER_LIMIT = 16
 
-# `AbstractIme->…(L…;Z)V` — the shape of the undo re-commit, whatever it is called this build.
+# `AbstractIme->…(L…;ZZ)V` — the shape of the undo re-commit, whatever it is called this build.
 RECOMMIT_RE = re.compile(
-    r'^Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->\w+\((L[\w/$;]+;)Z\)V$')
+    r'^Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->\w+\((L[\w/$;]+;)ZZ\)V$')
 
 # Gboard 18.0.3.954559732-release-arm64-v8a.
 BINDINGS = {
@@ -76,8 +76,8 @@ BINDINGS = {
     'delegate': 'Lqcq;',
     'event': 'Loak;',
     'scrub_state': 'Loto;',
-    'undo_slot': 'Lqyc;',
-    'committable': 'Lojt;',
+    'undo_slot': 'Loso;',
+    'committable': 'Loqn;',
     'sigcheck': 'Lrzu;',
     'sigcheck_runner': 'Lme;',
     'toolbar_module': 'Lmpw;',
@@ -109,15 +109,15 @@ BINDINGS = {
 EXPECTED = {
     'dispatcher_name': 'p',              # LatinIme's event dispatcher
     'dispatcher_registers': 36,
-    'suppressed_field': 'O',             # AbstractIme's suppression flag
+    'suppressed_field': 'b',             # Loto;->b:Z suppression flag
     'store_singleton': 'I',              # Lqpn;->I(Context)Lqpn;
     'handler_context_field': 'o',
-    'undo_slot_field': 'y',
-    'recommit': 'Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->t(Lojt;Z)V',
+    'undo_slot_field': 'd',
+    'recommit': 'Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->u(Loqn;ZZ)V',
     'recommit_window': 40,
-    'slot_field': 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;->y:Lqyc;',
-    'slot_available': 'Lqyc;->d()Z',
-    'slot_clear': 'Lqyc;->c()V',
+    'slot_field': 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;->d:Loso;',
+    'slot_available': 'Loso;->d()Z',
+    'slot_clear': 'Loso;->c()V',
     'get_int': 'Lqpn;->b(Ljava/lang/String;I)I',
     # Toolbar capacity. Both immediates the Bigger Toolbar patch rewrites, pinned at their stock
     # values: if either has moved, the patch would either raise nothing or discard a capacity
@@ -165,7 +165,7 @@ EXPECTED = {
         (0x7f14095a, 'enable_smart_reply'),
     ],
     'sigcheck_runner_registers': 15,
-    'undo_scratch': [2, 3],
+    'undo_scratch': [4, 5, 6],
     'clamp_scratch': [5, 7, 9],
     'stock_start_keycode': 67,
     # ---- the native-registration path in ToolbarButtonsPatch
@@ -925,23 +925,48 @@ def run(dl, apk=None):
         hits = [i for i, (pc, n, a) in enumerate(ins) if take_text in a]
         if check('undo: takeText call is unique', len(hits) == 1, f'found {len(hits)}'):
             ti = hits[0]
-            flag_field = f'{ABSTRACT_IME}->{E["suppressed_field"]}:Z'
-            flags = [i for i in range(ti - 1, max(-1, ti - 13), -1)
+            flag_field = f'{B["scrub_state"]}->{E["suppressed_field"]}:Z'
+            flags = [i for i in range(ti - 1, max(1, ti - 13), -1)
                      if ins[i][1] == 'iget-boolean' and flag_field in ins[i][2]]
             if check('undo: suppression flag read in the anchor window', bool(flags), flag_field):
                 fi = flags[0]
-                flag_reg, ime_reg = regs(ins[fi][2])[:2]
+                flag_reg, flag_obj_reg = regs(ins[fi][2])[:2]
                 check('undo: if-nez follows the flag read', ins[fi + 1][1] == 'if-nez',
                       ins[fi + 1][1])
                 check('undo: the if-nez tests the flag register',
                       regs(ins[fi + 1][2])[:1] == [flag_reg])
-                check('undo: move-result precedes the flag read',
-                      ins[fi - 1][1] == 'move-result', ins[fi - 1][1])
-                count_reg = regs(ins[fi - 1][2])[0]
-                claimed = [count_reg, ime_reg, flag_reg] + E['undo_scratch']
+                check('undo: scrub-state iget-object precedes the flag read',
+                      ins[fi - 1][1] == 'iget-object'
+                      and LATIN_IME in ins[fi - 1][2]
+                      and ins[fi - 1][2].endswith(f':{B["scrub_state"]}'),
+                      ins[fi - 1][2])
+                state_reg, ime_reg = regs(ins[fi - 1][2])[:2]
+                check('undo: flag read uses the loaded scrub-state register',
+                      flag_obj_reg == state_reg,
+                      f'flag_obj=v{flag_obj_reg}, state=v{state_reg}')
+                check('undo: move-result precedes the scrub-state read',
+                      ins[fi - 2][1] == 'move-result', ins[fi - 2][1])
+                count_reg = regs(ins[fi - 2][2])[0]
+                claimed = [count_reg, state_reg, ime_reg, flag_reg] + E['undo_scratch']
                 check('undo: no register collision', len(set(claimed)) == len(claimed),
-                      f'count=v{count_reg} this=v{ime_reg} flag=v{flag_reg} '
+                      f'count=v{count_reg} state=v{state_reg} this=v{ime_reg} flag=v{flag_reg} '
                       f'scratch={E["undo_scratch"]}')
+                d_disp, c_disp, _ = ddis.find(dispatch, dl)
+                sw = verify.switch_case_targets(d_disp, c_disp, ins)
+                ch = verify.catch_targets(d_disp, c_disp, ins)
+                if_nez_pc = ins[fi + 1][0]
+                target_m = re.search(r'-> (\d+)$', ins[fi + 1][2] or '')
+                handled_pc = int(target_m.group(1)) if target_m else None
+                free_insert = set(live_free(ins, c['registers'], if_nez_pc, sw, ch))
+                free_handled = (set(live_free(ins, c['registers'], handled_pc, sw, ch))
+                                if handled_pc is not None else set())
+                scratch_set = set(E['undo_scratch'])
+                check('undo: scratch registers are dead at insertion point',
+                      scratch_set <= free_insert,
+                      str(sorted(scratch_set - free_insert)))
+                check('undo: scratch registers are dead at handled exit',
+                      scratch_set <= free_handled,
+                      str(sorted(scratch_set - free_handled)))
 
     # The IME's Context field used to be checked here, because the undo patch reached the
     # preference store through it to read an on/off toggle. Undo is unconditional now, so nothing
@@ -960,7 +985,7 @@ def run(dl, apk=None):
         anchors = [i for i, (pc, n, a) in enumerate(ins)
                    if n.startswith('invoke') and RECOMMIT_RE.match(a.split(', ')[-1])]
         if check('undo: the re-commit anchor is unique in the dispatcher', len(anchors) == 1,
-                 f'found {len(anchors)} AbstractIme->…(L…;Z)V calls'):
+                 f'found {len(anchors)} AbstractIme->…(L…;ZZ)V calls'):
             ai = anchors[0]
             resolved = ins[ai][2].split(', ')[-1]
             check('undo: resolved re-commit matches the expected one',
