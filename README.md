@@ -11,7 +11,7 @@ More swipes coming :)
 https://github.com/user-attachments/assets/d5935fc0-8527-466e-9bdc-1f4c60a52617
 
 This is a [Morphe](https://github.com/MorpheApp) patch bundle for Gboard
-`18.0.3.954559732-release-arm64-v8a`
+`18.6.3.1002251336-release-arm64-v8a`
 
 ## Install
 

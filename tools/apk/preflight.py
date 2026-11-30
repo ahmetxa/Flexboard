@@ -69,7 +69,7 @@ PACKED_INVOKE_REGISTER_LIMIT = 16
 RECOMMIT_RE = re.compile(
     r'^Lcom/google/android/libraries/inputmethod/ime/AbstractIme;->\w+\((L[\w/$;]+;)ZZ\)V$')
 
-# Gboard 18.0.3.954559732-release-arm64-v8a.
+# Gboard 18.6.3.1002251336-release-arm64-v8a.
 BINDINGS = {
     'store': 'Lqpn;',
     'config': 'Lqcu;',
@@ -785,7 +785,7 @@ MINIMUM_CHECKS = 291  # 31 orphaned pins removed and six current-shape guards ad
 # resource pins only exist in that mode: a single floor either has to sit below the dex-only count,
 # which leaves twenty-odd resource pins free to vanish unnoticed, or above it, which breaks the
 # dex-only run. The whole point of a floor is that it sits just under the real number.
-MINIMUM_CHECKS_WITH_APK = 311  # Leave room for new pins without allowing a collapsed check set.
+MINIMUM_CHECKS_WITH_APK = 325  # Leave room for new pins without allowing a collapsed check set.
 
 
 class Report:

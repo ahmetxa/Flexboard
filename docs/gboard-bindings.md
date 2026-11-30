@@ -7,6 +7,42 @@ does not enforce it, so test the bindings on the actual APK before applying a di
 Kept as a document as well as in `Constants.kt` and the feature `Fingerprints.kt` files because the derivation is the expensive part
 and does not survive in code.
 
+## The 18.0.3 → 18.6.3 move
+
+The bundle now targets `18.6.3.1002251336-release-arm64-v8a`. **The historical sections below
+still keep the earlier 18.0.3 and 17.7.7 tables** for reference.
+
+| What it is | 18.0.3 | 18.6.3 |
+|---|---|---|
+| Preference store | `Lqhy;` | `Lqpn;` |
+| Scrub config | `Lpvs;` | `Lqcu;` |
+| Keyboard delegate | `Lpvo;` | `Lqcq;` |
+| Event | `Lnur;` | `Loak;` |
+| Key/action data | `Lpnu;` | `Lpva;` |
+| …its second ctor arg | `Lpnt;` | `Lpuz;` |
+| Scrub state | `Lomu;` | `Loto;` |
+| Undo slot | `Lqyc;` | `Loso;` |
+| Committable text | `Lojt;` | `Loqn;` |
+| Signature check | `Lrpv;` | `Lrzu;` |
+| …its cold-start runner | `Lmm;` | `Lme;` |
+| Toolbar module / base / controller | `Lmln;` / `Lnzz;` / `Lmlh;` | `Lmpw;` / `Loaw;` / `Lmpq;` |
+| Toolbar order helper | `Lmku;` | `Lmpb;` |
+| Boolean flag factory / box | `Lnxs;` / `Lnxp;` | `Lodl;` / `Lodi;` |
+| Settings tree listener / manager | `Lcdr;` / `Lcdw;` | `Lceo;` / `Lcet;` |
+| Settings dialog args / theme helper | `Lcdm;` / `Lbhp;` | `Lcej;` / `Lbav;` |
+| Swipe-up route / manager / owner | `Lozi;` / `Lozj;` / `Lpvn;` | `Lpgf;` / `Lpgg;` / `Lqcp;` |
+| Revert input state / builder / decoder / sub-handler | `Lftq;` / `Lful;` / `Lfsf;` / `Lrqp;` | `Lfxy;` / `Lfyt;` / `Lfwo;` / `Lsas;` |
+
+| Member | 18.0.3 | 18.6.3 |
+|---|---|---|
+| Event dispatcher | `LatinIme->q(Lnur;)Z` (`34` regs) | `LatinIme->p(Loak;)Z` (`36` regs) |
+| Scrub suppression flag | `AbstractIme->O:Z` | `Loto;->b:Z` (off `LatinIme->R:Loto;`) |
+| Undo re-commit | `AbstractIme->t(Lojt;Z)V` | `AbstractIme->u(Loqn;ZZ)V` |
+| Undo slot field | `LatinIme->y:Lqyc;` | `LatinIme->d:Loso;` |
+| Settings layout / click / findPreference | `aB()I` / `aA` / `d` | `aA()I` / `ay` / `m` |
+| Toolbar start-input refresh | `fn` | `fw` (`8` regs) |
+| Revert decode / apply | `Lfsf;->k` / `LatinIme->E(ZJZ)V` | `Lfwo;->j` / `LatinIme->F(ZJZ)V` |
+
 ## The 17.7.7 → 18.0.3 move
 
 The bundle now targets `18.0.3.954559732-release-arm64-v8a`. **The tables below the mapping are

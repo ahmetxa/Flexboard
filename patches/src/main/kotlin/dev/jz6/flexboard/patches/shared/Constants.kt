@@ -67,7 +67,7 @@ internal object Constants {
         ),
         targets = listOf(
             AppTarget(
-                version = "18.0.3.954559732-release-arm64-v8a",
+                version = "18.6.3.1002251336-release-arm64-v8a",
                 isExperimental = false
             )
         )
