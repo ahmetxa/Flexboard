@@ -1,3 +1,8 @@
+# [2.5.3-dev.5](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.4...v2.5.3-dev.5) (2026-11-28)
+
+* **Gboard:** Bump version to 2.5.3-dev.5
+* **Gboard:** Fit the hotkey refresh into the 18.6.3 start-input method
+
 # [2.5.3-dev.4](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.3...v2.5.3-dev.4) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.4
