@@ -1,3 +1,32 @@
+# [2.5.3](https://github.com/ahmetxa/Flexboard/compare/v2.5.0...v2.5.3) (2026-11-30)
+
+* **Gboard:** Bump version to 2.5.3-dev.6
+* **Gboard:** Target Gboard 18.6.3.1002251336-release-arm64-v8a in metadata and docs
+* **Gboard:** Port swipe-up and revert emitters to Gboard 18.6.3
+* **Gboard:** Port the swipe-right undo emitter to Gboard 18.6.3
+* **Gboard:** Port the native settings fragment surface to Gboard 18.6.3
+* **Gboard:** Match the 18.6.3 toolbar flag factory and provider guard
+* **Gboard:** Bump version to 2.5.3-dev.5
+* **Gboard:** Fit the hotkey refresh into the 18.6.3 start-input method
+* **Gboard:** Bump version to 2.5.3-dev.4
+* **Gboard:** Rename the androidx-startup provider authority in the package rename
+* **Gboard:** Expect the 36-register dispatcher in the undo emitter
+* **Gboard:** Accept the merged return shape of the vibration mode selector
+* **Gboard:** Bump version to 2.5.3-dev.3
+* **Gboard:** Move the LatinIme event dispatcher to p and 36 registers
+* **Gboard:** Match the 18.6.3 bypass runner pin and the scrub dispatch name
+* **Gboard:** Bump version to 2.5.3-dev.2
+* **Gboard:** Track the 18.6.3 signature check and its runner
+* **Gboard:** Borrow a parameter register for the scrub hold delay in 18.6.3
+* **Gboard:** Bump version to 2.5.3-dev.1
+* **Gboard:** Accept the inverted lower-bound test in the capacity patch
+* **Gboard:** gate: give the Windows JVM native paths for the bundle and work dir
+* **Gboard:** Bump version to 2.5.3-dev.0 for a port test bundle
+* **Gboard:** Point the flag-factory test fixture at the 18.6.3 factory
+* **Gboard:** Use the platform classpath separator in the arsclib shim
+* **Gboard:** Port patch descriptors to Gboard 18.6.3 (WIP)
+* **Gboard:** chore: bump com.google.code.gson:gson from 2.14.0 to 2.15.0
+
 # [2.5.3-dev.6](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.5...v2.5.3-dev.6) (2026-11-30)
 
 * **Gboard:** Bump version to 2.5.3-dev.6
