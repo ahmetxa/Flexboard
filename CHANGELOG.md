@@ -1,3 +1,12 @@
+# [2.5.3-dev.6](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.5...v2.5.3-dev.6) (2026-11-30)
+
+* **Gboard:** Bump version to 2.5.3-dev.6
+* **Gboard:** Target Gboard 18.6.3.1002251336-release-arm64-v8a in metadata and docs
+* **Gboard:** Port swipe-up and revert emitters to Gboard 18.6.3
+* **Gboard:** Port the swipe-right undo emitter to Gboard 18.6.3
+* **Gboard:** Port the native settings fragment surface to Gboard 18.6.3
+* **Gboard:** Match the 18.6.3 toolbar flag factory and provider guard
+
 # [2.5.3-dev.5](https://github.com/ahmetxa/Flexboard/compare/v2.5.3-dev.4...v2.5.3-dev.5) (2026-11-28)
 
 * **Gboard:** Bump version to 2.5.3-dev.5
