@@ -2250,22 +2250,22 @@ def run(dl, apk=None):
     check('undo-ac: the handler carries its route to the manager, typed as the interface',
           route is not None and route.endswith(':Lqcq;'), str(route))
     check('undo-ac: the manager\'s route implements that interface',
-          'Lqcq;' in (class_interfaces(dl, 'Lozi;') or []), str(class_interfaces(dl, 'Lozi;')))
-    check('undo-ac: the route knows its manager', find_instance_field(dl, 'Lozi;', 'b') == 'Lozi;->b:Lozj;',
-          str(find_instance_field(dl, 'Lozi;', 'b')))
-    # The patch widens Lozi and b to public, but adding PUBLIC to an already-private/protected
+          'Lqcq;' in (class_interfaces(dl, 'Lpgf;') or []), str(class_interfaces(dl, 'Lpgf;')))
+    check('undo-ac: the route knows its manager', find_instance_field(dl, 'Lpgf;', 'b') == 'Lpgf;->b:Lpgg;',
+          str(find_instance_field(dl, 'Lpgf;', 'b')))
+    # The patch widens Lpgf and b to public, but adding PUBLIC to an already-private/protected
     # member would make invalid DEX. The owning manager and its owner field stay stock and must
     # already be public for the scrub handler to read them across packages.
-    route_flags = class_access_flags(dl, 'Lozi;')
-    field_flags = field_access_flags(dl, 'Lozi;->b:Lozj;')
+    route_flags = class_access_flags(dl, 'Lpgf;')
+    field_flags = field_access_flags(dl, 'Lpgf;->b:Lpgg;')
     check('undo-ac: route can safely be widened', route_flags is not None and
           not route_flags & 0x6, f'flags={route_flags}')
     check('undo-ac: route field can safely be widened', field_flags is not None and
           not field_flags & 0x6, f'flags={field_flags}')
     check('undo-ac: the manager records the gesture owner',
-          find_instance_field(dl, 'Lozj;', 'k') == 'Lozj;->k:Lpvn;', str(find_instance_field(dl, 'Lozj;', 'k')))
-    manager_flags = class_access_flags(dl, 'Lozj;')
-    owner_flags = field_access_flags(dl, 'Lozj;->k:Lpvn;')
+          find_instance_field(dl, 'Lpgg;', 'k') == 'Lpgg;->k:Lqcp;', str(find_instance_field(dl, 'Lpgg;', 'k')))
+    manager_flags = class_access_flags(dl, 'Lpgg;')
+    owner_flags = field_access_flags(dl, 'Lpgg;->k:Lqcp;')
     check('undo-ac: the gesture manager is public', manager_flags is not None and
           bool(manager_flags & 0x1), f'flags={manager_flags}')
     check('undo-ac: its owner field is public', owner_flags is not None and
@@ -2277,10 +2277,10 @@ def run(dl, apk=None):
 
     # Taking over only an unowned gesture is why the emission reads the owner back: a takeover that
     # silently did nothing must not be followed by an undo.
-    c_, ins_ = body(dl, 'Lozi;->m()V')
+    c_, ins_ = body(dl, 'Lpgf;->n()V')
     if check('undo-ac: the takeover exists', ins_ is not None):
-        reads = [a for _pc, n_, a in ins_ if n_.startswith('iget-object') and 'Lozj;->k:' in (a or '')]
-        writes = [a for _pc, n_, a in ins_ if n_.startswith('iput-object') and 'Lozj;->k:' in (a or '')]
+        reads = [a for _pc, n_, a in ins_ if n_.startswith('iget-object') and 'Lpgg;->k:' in (a or '')]
+        writes = [a for _pc, n_, a in ins_ if n_.startswith('iput-object') and 'Lpgg;->k:' in (a or '')]
         check('undo-ac: it checks for an existing owner before recording itself',
               len(reads) >= 1 and len(writes) == 1, f'reads={len(reads)} writes={len(writes)}')
 
@@ -2288,16 +2288,16 @@ def run(dl, apk=None):
     # later tap to the scrub handler and the keyboard would stop typing. The dispatcher prevents it:
     # after every event it calls o(), which clears the owner on UP and CANCEL, whatever the handler
     # did with the event. If a Gboard update moves that, this must fail before anything ships.
-    c_, ins_ = body(dl, 'Lozj;->o(Landroid/view/MotionEvent;)V')
+    c_, ins_ = body(dl, 'Lpgg;->o(Landroid/view/MotionEvent;)V')
     if check('undo-ac: the owner-release step exists', ins_ is not None):
         consts = {literal_of(a) for _pc, n_, a in ins_ if n_.startswith('const/4')}
         nulls = [i for i, (_pc, n_, a) in enumerate(ins_)
-                 if n_.startswith('iput-object') and 'Lozj;->k:' in (a or '')]
+                 if n_.startswith('iput-object') and 'Lpgg;->k:' in (a or '')]
         check('undo-ac: it clears the owner', len(nulls) == 1, str(len(nulls)))
         check('undo-ac: on UP (1) and CANCEL (3)', {1, 3} <= consts, str(sorted(c for c in consts if c is not None)))
-    c_, ins_ = body(dl, 'Lozj;->a(Landroid/view/MotionEvent;)V')
+    c_, ins_ = body(dl, 'Lpgg;->a(Landroid/view/MotionEvent;)V')
     if check('undo-ac: the dispatcher exists', ins_ is not None):
-        calls = [a for _pc, n_, a in ins_ if n_.startswith('invoke') and 'Lozj;->o(Landroid/view/MotionEvent;)V' in (a or '')]
+        calls = [a for _pc, n_, a in ins_ if n_.startswith('invoke') and 'Lpgg;->o(Landroid/view/MotionEvent;)V' in (a or '')]
         check('undo-ac: the dispatcher runs the owner-release step', len(calls) == 1, str(len(calls)))
 
     # The event the request builds. Existence is not the property the emission depends on: an invoke
@@ -2315,7 +2315,7 @@ def run(dl, apk=None):
           bool((field_access_flags(dl, f"{B['ime_event']}->j:J") or 0) & 0x1),
           f"flags={field_access_flags(dl, B['ime_event'] + '->j:J')}")
 
-    # ---- the receiving end: LatinIme->q hands -10076 to the decoder
+    # ---- the receiving end: LatinIme->p hands -10076 to the decoder
     #
     # -10045 would be a generic undo-stack step. Backspace's autocorrect revert is the decoder's,
     # and Gboard reaches it explicitly in one place: physical-keyboard delete-word builds a decoder
@@ -2323,10 +2323,10 @@ def run(dl, apk=None):
     # nothing. RevertEmitter routes -10076 down delete-word's path and runs that block without the
     # fallback. These pin the block, the two seams, and the registers the copy may clobber.
     ime = 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;'
-    qd, qc, _qf = ddis.find(f'{ime}->q(Loak;)Z', dl)
+    qd, qc, _qf = ddis.find(f'{ime}->p(Loak;)Z', dl)
     if check('revert: the IME dispatcher exists', qc is not None):
         check('revert: its frame is the one the emission was derived against',
-              (qc['registers'], qc['ins']) == (34, 2), f"{qc['registers']}/{qc['ins']}")
+              (qc['registers'], qc['ins']) == (36, 2), f"{qc['registers']}/{qc['ins']}")
         qi = ddis.disasm(qd, qc)
         q_switches = verify.switch_case_targets(qd, qc, qi)
         q_handlers = verify.catch_targets(qd, qc, qi)
@@ -2344,24 +2344,24 @@ def run(dl, apk=None):
 
         targeted = {qi[t][0] for t in (q_target(i) for i, row in enumerate(qi)
                                        if row[1].startswith(('goto', 'if-'))) if t is not None}
-        check('revert: no switch in q has a case for -10076', -10076 not in switch_keys(qd, qc))
+        check('revert: no switch in p has a case for -10076', -10076 not in switch_keys(qd, qc))
         codes = [i for i in range(len(qi)) if const16(i, -10076)]
         if check('revert: -10076 is loaded once, by the physical-keyboard revert', len(codes) == 1,
                  str([qi[i][0] for i in codes])):
             i = codes[0]
-            args = [f'{ime}->m:Z', f'{ime}->p:J', f'{ime}->o:I', f'{ime}->n:Z', f'{ime}->ap:Lppa;']
+            args = [f'{ime}->o:Z', f'{ime}->r:J', f'{ime}->q:I', f'{ime}->p:Z', f'{ime}->am:Lpwf;']
             shape = (i >= 8 and i + 16 < len(qi)
-                     and qi[i - 8][2].endswith(f'{ime}->x:Lftq;')
-                     and qi[i - 7][2].endswith('Lftq;->o:Z') and qi[i - 6][1] == 'if-nez'
+                     and qi[i - 8][2].endswith(f'{ime}->z:Lfxy;')
+                     and qi[i - 7][2].endswith('Lfxy;->o:Z') and qi[i - 6][1] == 'if-nez'
                      and all(qi[i - 5 + k][2].endswith(f) for k, f in enumerate(args))
                      and qi[i + 1][1] == 'move-object/from16'
                      and qi[i + 2][1] == 'invoke-static/range'
-                     and qi[i + 2][2].endswith('Lful;->d(Loak;IZJIZLppa;)Lyhg;')
-                     and qi[i + 5][2].endswith(f'{ime}->B()Lfsf;')
-                     and qi[i + 7][2].endswith(f'{ime}->z()J')
-                     and qi[i + 10][2].endswith('Lfsf;->k(JLyhg;Z)Lyct;')
+                     and qi[i + 2][2].endswith('Lfyt;->d(Loak;IZJIZLpwf;)Lyrz;')
+                     and qi[i + 5][2].endswith(f'{ime}->C()Lfwo;')
+                     and qi[i + 7][2].endswith(f'{ime}->B()J')
+                     and qi[i + 10][2].endswith('Lfwo;->j(JLyrz;Z)Lyno;')
                      and qi[i + 13][2].endswith(f"{B['ime_event']}->j:J")
-                     and qi[i + 15][2].endswith(f'{ime}->E(ZJZ)V')
+                     and qi[i + 15][2].endswith(f'{ime}->F(ZJZ)V')
                      and qi[i + 16][1].startswith('goto'))
             if check('revert: the block guards, builds, decodes and applies as the emission copies it',
                      shape):
@@ -2401,11 +2401,11 @@ def run(dl, apk=None):
                     check('revert: nothing branches to the comparison', qi[k][0] not in targeted)
 
         # The route: -10076 joins the handled-key list where delete-word leaves it.
-        claims = [k for k, row in enumerate(qi) if row[2].endswith('Lrqp;->h(I)Z')]
+        claims = [k for k, row in enumerate(qi) if row[2].endswith('Lsas;->k(I)Z')]
         if check('revert: the handled-key list ends at one sub-handler query', len(claims) == 1,
                  str(len(claims))):
             s = claims[0] - 2
-            ok = (s >= 1 and qi[s][2].endswith(f'{ime}->D()Lrqp;')
+            ok = (s >= 1 and qi[s][2].endswith(f'{ime}->E()Lsas;')
                   and qi[s + 1][1] == 'move-result-object' and qi[s - 1][1] == 'if-eq')
             if check('revert: a key-code test, the sub-handler fetch, then the query', ok):
                 scratch = regs(qi[s + 1][2])[0]

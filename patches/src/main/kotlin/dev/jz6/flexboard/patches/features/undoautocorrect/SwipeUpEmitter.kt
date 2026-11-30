@@ -55,9 +55,9 @@ private const val MOTION_EVENT_TIME = "Landroid/view/MotionEvent;->getEventTime(
  * Both are package-private in the unnamed package, and the emission runs as code of
  * `ScrubMotionEventHandler`, in another package. See [openRouteToTheScrub].
  */
-private const val ROUTE_IMPL = "Lozi;"
-private const val ROUTE_MANAGER_FIELD = "Lozi;->b:Lozj;"
-private const val GESTURE_OWNER_FIELD = "Lozj;->k:Lpvn;"
+private const val ROUTE_IMPL = "Lpgf;"
+private const val ROUTE_MANAGER_FIELD = "Lpgf;->b:Lpgg;"
+private const val GESTURE_OWNER_FIELD = "Lpgg;->k:Lqcp;"
 
 /** The scrub's own "is my pointer finished" test, at the end of every `g` call. */
 private const val SCRUB_POINTER_ENDED = "$SCRUB_HANDLER->t(Landroid/view/MotionEvent;)Z"
@@ -73,22 +73,23 @@ private const val REPORT = "flexboard_swipe_up_report"
  * Stage 3: take the gesture over, then ask Gboard to revert the last autocorrection.
  *
  * Stage 2 (the takeover, reported as a typed 6 or x) is this code minus the request. dev.7 and
- * dev.9 crashed in the owner read-back after takeover, because Lozi and its field were not
- * accessible from the scrub handler; the class and field are widened before this code is emitted.
+ * dev.9 crashed in the owner read-back after takeover, because the route implementation (`Lozi;` on
+ * 18.0.3, `Lpgf;` on 18.6.3) and its field were not accessible from the scrub handler; the class
+ * and field are widened before this code is emitted.
  *
  * Every event reaching `ScrubMotionEventHandler->g` is first offered to `SwipeUp.decide`:
  *
  *  - **pass**: stock `g`, untouched.
- *  - **claim**: call `Lqcq;->m()` — the takeover the scrub makes for its own swipes — then read back
+ *  - **claim**: call `Lqcq;->n()` — the takeover the scrub makes for its own swipes — then read back
  *    the gesture's owner and report whether it is this handler. If it is, send a
  *    [REVERT_AUTO_CORRECTION] event through the same route, then skip to the end of `g`.
  *  - **swallow**: the gesture is already ours; skip to the end of `g`.
  *
- * Why the owner is read back: `m()` returns nothing, and does nothing when the gesture already has
+ * Why the owner is read back: `n()` returns nothing, and does nothing when the gesture already has
  * an owner. A refused takeover must send nothing, and the report releases the claim.
  *
- * The event is synchronous: the route reaches the IME's dispatcher and `LatinIme->q` on this call,
- * exactly as the scrub's own word deletes do. [routeRevertsToTheDecoder] is what makes `q` act on it;
+ * The event is synchronous: the route reaches the IME's dispatcher and `LatinIme->p` on this call,
+ * exactly as the scrub's own word deletes do. [routeRevertsToTheDecoder] is what makes `p` act on it;
  * the decoder then reverts the last autocorrection or, with none to revert, nothing happens.
  *
  * Why skipped events jump to the end rather than returning: the end of `g` asks the scrub's own
@@ -96,19 +97,19 @@ private const val REPORT = "flexboard_swipe_up_report"
  * opened at the top. The emission is placed after `Trace.beginSection` so that pair stays balanced.
  *
  * Why the takeover cannot leave the keyboard stuck: the dispatcher clears the owner itself, in
- * `Lozj;->o`, after every UP and CANCEL, whatever the handler did. Pinned in preflight.
+ * `Lpgg;->o`, after every UP and CANCEL, whatever the handler did. Pinned in preflight.
  *
  * v0-v5 are the only registers written (v4-v5 hold the event time); preflight.live_free pins v0-v5
  * dead at the insertion point and jump target.
  *
- * **Why `Lozi;` is made public first.** 2.5.1-dev.7 and dev.9 crashed on every swipe up, from every
+ * **Why `Lpgf;` is made public first.** 2.5.1-dev.7 and dev.9 crashed on every swipe up, from every
  * row, before the report could type anything. Reading the owner back means `instance-of`,
- * `check-cast` and `iget` on `Lozi;`, which is package-private, as is its field `b`, and the code
- * doing it belongs to a class in another package. ART does not refuse the class for that: an access
- * failure is a soft verification failure, so the keyboard opened, and the instruction threw
- * `IllegalAccessError` the first time it ran. `tools/apk/verify.py` now checks every reference a
- * patched method makes against its class's access rights, and flags the dev.9 build at exactly
- * those three instructions.
+ * `check-cast` and `iget` on the route implementation (`Lpgf;`), which is package-private, as is
+ * its field `b`, and the code doing it belongs to a class in another package. ART does not refuse
+ * the class for that: an access failure is a soft verification failure, so the keyboard opened,
+ * and the instruction threw `IllegalAccessError` the first time it ran. `tools/apk/verify.py` now
+ * checks every reference a patched method makes against its class's access rights, and flags
+ * un-widened package-private accesses.
  */
 internal fun BytecodePatchContext.emitSwipeUp() {
     val method = scrubHandleMotionEventFingerprint().method
@@ -187,7 +188,7 @@ internal fun BytecodePatchContext.emitSwipeUp() {
 }
 
 /**
- * Makes `Lozi;` and its manager field public, so code in `ScrubMotionEventHandler` may read them.
+ * Makes `Lpgf;` and its manager field public, so code in `ScrubMotionEventHandler` may read them.
  *
  * Widening access changes nothing that already runs: no stock code is refused anything it was
  * allowed before, and virtual dispatch does not depend on a class's visibility. The alternative —

@@ -36,33 +36,33 @@ private const val DELETE_WORD = -10133
 
 private const val HANDLE_EVENT_REGISTERS = 36
 
-// The physical-keyboard revert, as LatinIme->q runs it on 18.0.3. Every reference is asserted
+// The physical-keyboard revert, as LatinIme->p runs it on 18.6.3. Every reference is asserted
 // against the stock block before the copy is emitted, so a moved letter fails the patch.
-private const val INPUT_STATE = "$LATIN_IME->x:Lftq;"
-private const val REVERT_GUARD = "Lftq;->o:Z"
+private const val INPUT_STATE = "$LATIN_IME->z:Lfxy;"
+private const val REVERT_GUARD = "Lfxy;->o:Z"
 
 /** The builder's arguments after the event and the key code, in the order the stock block loads them. */
 private val REQUEST_ARGUMENTS = listOf(
-    "$LATIN_IME->m:Z",
-    "$LATIN_IME->p:J",
-    "$LATIN_IME->o:I",
-    "$LATIN_IME->n:Z",
-    "$LATIN_IME->ap:Lppa;",
+    "$LATIN_IME->o:Z",
+    "$LATIN_IME->r:J",
+    "$LATIN_IME->q:I",
+    "$LATIN_IME->p:Z",
+    "$LATIN_IME->am:Lpwf;",
 )
-private const val BUILD_REQUEST = "Lful;->d(Loak;IZJIZLppa;)Lyhg;"
-private const val DECODER = "$LATIN_IME->B()Lfsf;"
-private const val DECODER_CLOCK = "$LATIN_IME->z()J"
-private const val DECODE = "Lfsf;->k(JLyhg;Z)Lyct;"
+private const val BUILD_REQUEST = "Lfyt;->d(Loak;IZJIZLpwf;)Lyrz;"
+private const val DECODER = "$LATIN_IME->C()Lfwo;"
+private const val DECODER_CLOCK = "$LATIN_IME->B()J"
+private const val DECODE = "Lfwo;->j(JLyrz;Z)Lyno;"
 private const val EVENT_TIME = "Loak;->j:J"
-private const val APPLY_RESULT = "$LATIN_IME->E(ZJZ)V"
+private const val APPLY_RESULT = "$LATIN_IME->F(ZJZ)V"
 
 // The delete-word test that leads into that block.
 private const val KEY_CODE = "Lpva;->c:I"
 private const val IS_PHYSICAL = "Loak;->k()Z"
 
 // The end of Gboard's list of keys it handles itself, which is where -10076 joins that path.
-private const val SUB_HANDLER = "$LATIN_IME->D()Lrqp;"
-private const val SUB_HANDLER_CLAIMS = "Lrqp;->h(I)Z"
+private const val SUB_HANDLER = "$LATIN_IME->E()Lsas;"
+private const val SUB_HANDLER_CLAIMS = "Lsas;->k(I)Z"
 
 private const val ROUTE = "flexboard_revert_route"
 private const val STOCK = "flexboard_revert_stock"
@@ -70,11 +70,11 @@ private const val DONE = "flexboard_revert_done"
 private const val EXIT = "flexboard_revert_exit"
 
 /**
- * Teaches `LatinIme->q` to revert the last autocorrection when it receives [REVERT_AUTO_CORRECTION].
+ * Teaches `LatinIme->p` to revert the last autocorrection when it receives [REVERT_AUTO_CORRECTION].
  *
  * ## Why the decoder, and not -10045
  *
- * Gboard 18.0.3 has three things called undo, and only one of them is backspace's.
+ * Gboard has three things called undo, and only one of them is backspace's.
  *
  *  - **-10045 is a generic undo.** UndoExtension consumes it after the IME and steps its undo stack
  *    back one chunk, whatever that chunk was: typing, a deletion, or an autocorrection. With no
@@ -92,8 +92,8 @@ private const val EXIT = "flexboard_revert_exit"
  *
  * ## Two insertions, both keyed on -10076
  *
- * 1. **Route.** Stock `q` drops any key code missing from its handled list, and -10076 is missing.
- *    The list ends at the `D()` sub-handler query; one `const`/`if-eq` before it sends -10076 to
+ * 1. **Route.** Stock `p` drops any key code missing from its handled list, and -10076 is missing.
+ *    The list ends at the `E()` sub-handler query; one `const`/`if-eq` before it sends -10076 to
  *    the same handled-key path as delete-word, which preflight pins.
  * 2. **Revert.** That path is shared up to the delete-word comparison, through the IME's own input
  *    state checks. One `const`/`if-ne` before the comparison runs a copy of the physical-keyboard
@@ -215,19 +215,19 @@ private class StockRevert(
 /**
  * The physical-keyboard revert block and the delete-word test in front of it, asserted by shape.
  *
- * On 18.0.3, relative to the block's one `const/16 #-10076`:
+ * On 18.6.3, relative to the block's one `const/16 #-10076`:
  *
- *     -8  iget-object  vS, vThis, LatinIme->x:Lftq;
- *     -7  iget-boolean vS, vS, Lftq;->o:Z
+ *     -8  iget-object  vS, vThis, LatinIme->z:Lfxy;
+ *     -7  iget-boolean vS, vS, Lfxy;->o:Z
  *     -6  if-nez       vS, -> delete a word instead
  *     -5…-1  the five request arguments, into vE+2…vE+7
  *      0  const/16     vE+1, #-10076
  *     +1  move-object/from16 vSelf, p0
- *     +2  invoke-static/range {vE .. vE+7}, Lful;->d(…)Lyhg;
- *     +5  invoke-virtual {vSelf}, LatinIme->B()      +7  …->z()
- *     +10 invoke-virtual {…}, Lfsf;->k(JLyhg;Z)Lyct;
+ *     +2  invoke-static/range {vE .. vE+7}, Lfyt;->d(…)Lyrz;
+ *     +5  invoke-virtual {vSelf}, LatinIme->C()      +7  …->B()
+ *     +10 invoke-virtual {…}, Lfwo;->j(JLyrz;Z)Lyno;
  *     +13 iget-wide    vE, vE, Loak;->j:J
- *     +15 invoke-virtual {vSelf, …}, LatinIme->E(ZJZ)V
+ *     +15 invoke-virtual {vSelf, …}, LatinIme->F(ZJZ)V
  *     +16 goto/16      -> continuation
  */
 private fun List<Instruction>.findStockRevert(what: String): StockRevert {
@@ -311,12 +311,12 @@ private class HandledKeyRoute(
 )
 
 /**
- * The end of `q`'s handled-key list. On 18.0.3:
+ * The end of `p`'s handled-key list. On 18.6.3:
  *
  *     if-eq vK, vC, -> handled          the last listed key
- *     invoke-virtual {vThis}, D()Lrqp;  <- the route goes here
+ *     invoke-virtual {vThis}, E()Lsas;  <- the route goes here
  *     move-result-object vC
- *     invoke-interface {vC, vK}, Lrqp;->h(I)Z
+ *     invoke-interface {vC, vK}, Lsas;->k(I)Z
  *
  * The route is only valid if delete-word takes the same `handled` path, which is asserted here.
  */
