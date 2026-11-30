@@ -185,10 +185,10 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     # This reads the output and checks every method the patch changed, in a couple of seconds.
     if [ -e "$patched_out" ]; then
         lane "verify" python3 tools/apk/verify.py "$patched_out" --changed-from gboard-apk
-        # Bypass Gboard Signature changes only Lmm's self-check call site. Its other caller is an
-        # exported debug provider: widening Lrpv itself must fail this lane even if type checks pass.
+        # Bypass Gboard Signature changes only Lme's self-check call site. Its other caller is an
+        # exported debug provider: widening Lrzu itself must fail this lane even if type checks pass.
         lane "provider guard" python3 tools/apk/verify.py "$patched_out" \
-            --unchanged-from gboard-apk 'Lrpv;->a(Landroid/content/Context;Ljava/lang/String;)Z'
+            --unchanged-from gboard-apk 'Lrzu;->a(Landroid/content/Context;Ljava/lang/String;)Z'
     else
         skip "verify" "the driver produced no APK, so there is nothing to check"
         skip "provider guard" "needs the default driver's patched APK"

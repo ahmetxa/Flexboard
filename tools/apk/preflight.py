@@ -2513,7 +2513,7 @@ def run(dl, apk=None):
     # the surrounding shape instead. A literal is not self-identifying, and rewriting the wrong 8
     # would compile, verify and run.
     bar = 'Lcom/google/android/libraries/inputmethod/accesspoint/widget/AccessPointsBar;'
-    factory = f"{B['flag_store']}->e(Ljava/lang/String;JLjava/lang/String;)Lodi;"
+    factory = f"{B['flag_store']}->d(Ljava/lang/String;JLjava/lang/String;)Lodi;"
     accessor = f"{B['flag_box']}->g()Ljava/lang/Object;"
 
     c, ins = body(dl, f'{bar}-><clinit>()V')
