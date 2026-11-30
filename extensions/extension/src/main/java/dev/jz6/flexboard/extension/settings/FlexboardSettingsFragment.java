@@ -59,8 +59,8 @@ import java.util.List;
  *   <li>The host instantiates it with a public no-arg constructor, so this class is {@code final}
  *       and public.</li>
  *   <li>It extends a compile-time stub of the real Gboard class (see {@code stubs/}), so every
- *       inherited surface it touches is the port's obfuscated letters: {@code aB()} for the screen
- *       id, {@code aA(Preference)} for clicks, {@code d(CharSequence)} (this chain's public
+ *       inherited surface it touches is the port's obfuscated letters: {@code aA()} for the screen
+ *       id, {@code ay(Preference)} for clicks, {@code m(CharSequence)} (this chain's public
  *       findPreference) for row identity, and on the rows themselves {@code n(CharSequence)}
  *       (setSummary) and {@code N(Drawable)} (setIcon).
  * </ul>
@@ -101,13 +101,13 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
      * <p>The posted runnable is the open-time paint: the rows don't exist until the XML this id
      * names is inflated (long after this method returns), and the port exposes no bind hook a
      * stub can override. But inflation completes synchronously on the main thread right after
-     * {@code aB()} returns, so a post to the main looper runs on the next looper iteration —
+     * {@code aA()} returns, so a post to the main looper runs on the next looper iteration —
      * after the rows exist, before any tap can arrive. Handler/Looper are framework symbols, so
      * nothing here is pin-shaped. If the pass lands against a missing row or a missing context
      * it no-ops silently and the first-tap sync ({@code syncRowIconsOnce}) remains as backup.
      */
     @Override
-    public int aB() {
+    public int aA() {
         Context context = processContext();
         if (context == null) {
             return 0;
@@ -239,17 +239,17 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
      * <p>One row per slot drives one composite dialog (text field + icon grid), intercepted by
      * identity; Export/Import open the blob popups. The hotkey rows are PLAIN Preferences:
      * keep them EditTextPreference-shaped and the port's performClick opens the stock text
-     * editor <b>before</b> aA ever runs (performClick fires onClick, which for a DialogPreference
+     * editor <b>before</b> ay ever runs (performClick fires onClick, which for a DialogPreference
      * shows a dialog, and only then the tree listener) — the two-stacked-dialogs bug. When the
      * composite can't host at all, the failure surfaces in the row summary instead of a dialog.
      */
     @Override
-    public boolean aA(androidx.preference.Preference preference) {
+    public boolean ay(androidx.preference.Preference preference) {
         try {
             return dispatchRowClick(preference);
         } catch (Throwable oops) {
-            // The same catcher aB() has, for the same reason, on a path that touches more moved-name
-            // risk than any other in this class. The comment on aB() argued a click handler "sits on
+            // The same catcher aA() has, for the same reason, on a path that touches more moved-name
+            // risk than any other in this class. The comment on aA() argued a click handler "sits on
             // a Gboard stack that could supply one"; it does not -- View.performClick dispatches
             // straight into here and the framework catches nothing. Gboard is a single process, so
             // an escape does not close a settings screen, it takes the keyboard down and leaves the
@@ -285,7 +285,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
             openSource(preference);
             return true;
         }
-        return super.aA(preference);
+        return super.ay(preference);
     }
 
     /**
@@ -377,7 +377,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
      * handling unharmed.
      */
     private boolean isRow(androidx.preference.Preference tapped, String key) {
-        return d(key) == tapped;
+        return m(key) == tapped;
     }
 
     // -----------------------------------------------------------------------------------------
@@ -480,7 +480,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (dlog, which) -> {
                 // Outside editHotkey's try: the dialog callback runs later, on its own stack, and
-                // redrawSlot reaches the fragment's d() and the row's n()/N() members.
+                // redrawSlot reaches the fragment's m() and the row's n()/N() members.
                 try {
                     Hotkeys.setText(ui, slot, field.getText().toString());
                     if (!pending[0].equals(seed)) {
@@ -626,7 +626,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
      * ctor-installed SummaryProvider would have it throw).
      */
     private boolean redrawSlot(Context context, int slot) {
-        androidx.preference.Preference row = d(Hotkeys.textKey(slot));
+        androidx.preference.Preference row = m(Hotkeys.textKey(slot));
         if (row == null) {
             return false;
         }
@@ -643,7 +643,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
 
     /**
      * Paints every row from the store — text summary and icon alike. Called by the looper-posted
-     * pass from {@link #aB()} (rows can't be painted before the XML inflates, and that one lands
+     * pass from {@link #aA()} (rows can't be painted before the XML inflates, and that one lands
      * after it) and — through the latch — by any first tap, for cold opens before the keyboard
      * has ever run.
      */
@@ -658,7 +658,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
     }
 
     /**
-     * The first-tap trigger for the same paint. The {@link #aB()} post usually beats any tap;
+     * The first-tap trigger for the same paint. The {@link #aA()} post usually beats any tap;
      * this stays so a screen that somehow got here unpainted still fixes itself.
      */
     private void syncRowIconsOnce() {
@@ -691,6 +691,6 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
         }
         // When Toolbar Hotkeys was not selected, none of its rows exists by design. Only consider
         // that a completed paint once the unconditional About row proves inflation has happened.
-        return allPresent || (present == 0 && d(ABOUT_SOURCE_KEY) != null);
+        return allPresent || (present == 0 && m(ABOUT_SOURCE_KEY) != null);
     }
 }

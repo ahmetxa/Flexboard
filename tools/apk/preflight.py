@@ -102,8 +102,8 @@ BINDINGS = {
     'access_point_map': 'Lazo;',          # the map the toolbar register call writes into
     'immutable_set': 'Lwim;',             # the allowed-set the order helper stores
     'ime_base': 'Lad;',                   # expected in the settings-fragment superclass chain
-    'fragment_host': 'Lbhp;',             # declares the K( transaction the settings row uses
-    'fragment_args': 'Lcdm;',             # f(Bundle)V, the argument sink for the hosted screen
+    'fragment_host': 'Lbav;',             # declares the z( TypedArray resource-id helper
+    'fragment_args': 'Lcej;',             # e(Bundle)V, the argument sink for the hosted screen
 }
 
 EXPECTED = {
@@ -254,8 +254,8 @@ EXPECTED = {
     # onPreferenceTreeClick) and the preference manager it is reached through. Obfuscated
     # letters, moved by R8 every build — run() pins the *shapes* behind them, which is what
     # tells "renamed" apart from "removed" on a bump.
-    'native_settings_tree_listener': 'Lcdr;',
-    'native_settings_manager': 'Lcdw;',
+    'native_settings_tree_listener': 'Lceo;',
+    'native_settings_manager': 'Lcet;',
     # ---- vibration: two constant-return patches on obfuscated methods
     # The mode method the settings fragment and the key-release dispatch both call, and the
     # suppression gate on the vibrator path. Both are obfuscated; both pinned to this build.
@@ -1851,7 +1851,7 @@ def run(dl, apk=None):
     #
     # The settings screen is Gboard's own fragment stack extended by one extension class, so the
     # pins are the seam that class docks onto: the base class must stay public and concrete with a
-    # public no-arg constructor and a concrete `aB()`, and the row widget must still read its
+    # public no-arg constructor and a concrete `aA()`, and the row widget must still read its
     # attributes off the XML by literal name. A rename of any of it compiles the patch (the stub
     # module sees its own copy) and then fails at tap time on the phone.
     host = E['native_settings_host_fragment']
@@ -1871,10 +1871,10 @@ def run(dl, apk=None):
         check('settings: a public no-arg constructor',
               bool(ctors) and ctors[0] & 0x1 == 1,
               f'access={ctors and hex(ctors[0])}')
-        ab = [ (af, co) for m, af, co in methods if m == f'{host}->aB()I']
-        check('settings: aB()I exists, public and concrete',
-              bool(ab) and ab[0][0] & 0x1 == 1 and ab[0][0] & 0x410 == 0 and ab[0][1] != 0,
-              f'access={ab and hex(ab[0][0])}')
+        aa = [ (af, co) for m, af, co in methods if m == f'{host}->aA()I']
+        check('settings: aA()I exists, public and concrete',
+              bool(aa) and aa[0][0] & 0x1 == 1 and aa[0][0] & 0x410 == 0 and aa[0][1] != 0,
+              f'access={aa and hex(aa[0][0])}')
 
     slider = E['native_settings_slider']
     d_sl, _sup_sl, cd_sl = find_class(dl, slider)
@@ -1900,10 +1900,10 @@ def run(dl, apk=None):
         check('settings: the host base descends from the ported Fragment chain',
               B['ime_base'] in chain and '(not in dex)' not in chain, str(chain[-2:]))
 
-    # ---- the extension's click seam: aA dispatch and the row letters
+    # ---- the extension's click seam: ay dispatch and the row letters
     #
-    # The settings fragment overrides aA (the ported onPreferenceTreeClick), identifies rows
-    # through the listener's d (findPreference), and rewrites them through n (setSummary) and
+    # The settings fragment overrides ay (the ported onPreferenceTreeClick), identifies rows
+    # through the listener's m (findPreference), and rewrites them through n (setSummary) and
     # N (setIcon). The letters are R8 output and re-rolled every build, so what is pinned is the
     # *shape* behind each — a rename fails here instead of as a NoSuchMethodError at tap time —
     # PLUS the access flags: obfuscated-member pinning by shape alone once shipped
@@ -1916,24 +1916,24 @@ def run(dl, apk=None):
     if check('settings: the tree listener is on the host fragment chain',
              tree_listener in chain, str(chain)):
         d_tl, _sup_tl, cd_tl = find_class(dl, tree_listener)
-        a_a = [(m, af, co) for m, af, co in d_tl.class_methods(cd_tl)
-               if m == f'{tree_listener}->aA({pref})Z']
-        check('settings: aA(Preference)Z on the tree listener, public and concrete',
-              bool(a_a) and a_a[0][1] & 0x1 == 1 and a_a[0][1] & 0x410 == 0
-              and a_a[0][2] != 0,
-              f'access={a_a and hex(a_a[0][1])}')
+        a_y = [(m, af, co) for m, af, co in d_tl.class_methods(cd_tl)
+               if m == f'{tree_listener}->ay({pref})Z']
+        check('settings: ay(Preference)Z on the tree listener, public and concrete',
+              bool(a_y) and a_y[0][1] & 0x1 == 1 and a_y[0][1] & 0x410 == 0
+              and a_y[0][2] != 0,
+              f'access={a_y and hex(a_y[0][1])}')
 
     # The click path itself, with no name of its own: performClick's port reads the hosted
-    # fragment off the manager and invokes aA through it. Every letter above could exist while
+    # fragment off the manager and invokes ay through it. Every letter above could exist while
     # this wiring moves, which would compile and then dispatch nothing anywhere. The row-context
     # field j is pinned alongside because the settings dialogs reflect on it by name — a rename
     # is a silent fallback to the no-dialog path, noticed only by a missing popup.
     c, ins = body(dl, f'{pref}->I()V')
     if check('settings: the ported performClick exists', ins is not None):
         calls = [a.split(', ')[-1] for _pc, mn, a in ins if mn.startswith('invoke')]
-        aA_calls = [a for a in calls if a.startswith(f'{tree_listener}->aA(')]
-        check('settings: performClick dispatches to aA exactly once',
-              len(aA_calls) == 1, str(aA_calls))
+        ay_calls = [a for a in calls if a.startswith(f'{tree_listener}->ay(')]
+        check('settings: performClick dispatches to ay exactly once',
+              len(ay_calls) == 1, str(ay_calls))
         reads = [a.rsplit(', ', 1)[-1] for _pc, mn, a in ins if mn.startswith('iget')]
         check('settings: performClick reads the manager, fragment and row-context fields',
               f'{pref}->k:{manager}' in reads
@@ -1941,7 +1941,7 @@ def run(dl, apk=None):
               and f'{pref}->j:Landroid/content/Context;' in reads,
               str(reads))
 
-    # d(CharSequence) — PreferenceFragmentCompat.findPreference, the extension's row identity
+    # m(CharSequence) — PreferenceFragmentCompat.findPreference, the extension's row identity
     # source. With no getKey to dispatch on, a row is identified by looking its key up in the
     # screen tree and comparing the tapped instance. NOTE what this is NOT: Preference's own
     # findPreference (t(String)) survives R8 protected, so calling it from the fragment would
@@ -1950,16 +1950,16 @@ def run(dl, apk=None):
     # manager field off the fragment, delegate to the manager's key lookup.
     d_tl, _s_t, cd_tl = find_class(dl, tree_listener)
     d_fp = [(m, af, co) for m, af, co in d_tl.class_methods(cd_tl)
-            if m == f'{tree_listener}->d(Ljava/lang/CharSequence;){pref}'] \
+            if m == f'{tree_listener}->m(Ljava/lang/CharSequence;){pref}'] \
         if cd_tl else []
-    check('settings: d(CharSequence)Preference on the tree listener, public',
+    check('settings: m(CharSequence)Preference on the tree listener, public',
            bool(d_fp) and d_fp[0][1] & 0x1 == 1 and d_fp[0][1] & 0x400 == 0
            and d_fp[0][1] & 0x10 == 0x10 and d_fp[0][2] != 0,
           f'access={d_fp and hex(d_fp[0][1])}')
-    c, ins = body(dl, f'{tree_listener}->d(Ljava/lang/CharSequence;){pref}')
-    if check('settings: d(CharSequence)Preference has a body', ins is not None):
+    c, ins = body(dl, f'{tree_listener}->m(Ljava/lang/CharSequence;){pref}')
+    if check('settings: m(CharSequence)Preference has a body', ins is not None):
         refs = [a.rsplit(', ', 1)[-1] for _pc, _mn, a in ins]
-        check('settings: d delegates to the manager key lookup',
+        check('settings: m delegates to the manager key lookup',
               f'{tree_listener}->b:{manager}' in refs
               and f'{manager}->d(Ljava/lang/CharSequence;){pref}' in refs,
               str(refs))
@@ -2026,17 +2026,17 @@ def run(dl, apk=None):
 
     # The stock editor-dialog borrow: the popups inflate Gboard's own editor-dialog layout, the
     # id learned at runtime off DialogPreference's `f` field (the dialogLayoutResId). Pins: the
-    # ctor writes f from the theme/attr read (Lbhp K call), and the dialog base (Lcdm.onCreateDialog)
+    # ctor writes f from the theme/attr read (Lbav z call), and the dialog base (Lcej.e)
     # reads it — exactly once, or the layout may have moved readers without a write.
     dlg = 'Landroidx/preference/DialogPreference;'
     c, ins = body(dl, f'{dlg}-><init>(Landroid/content/Context;Landroid/util/AttributeSet;II)V')
     if check('settings: the DialogPreference ctor exists', ins is not None):
-        k_calls = [a for _pc, _mn, a in ins if f"{B['fragment_host']}->K(" in a]
+        z_calls = [a for _pc, _mn, a in ins if f"{B['fragment_host']}->z(" in a]
         writes = [a for _pc, mn, a in ins
                   if mn == 'iput' and a.rsplit(', ', 1)[-1] == f'{dlg}->f:I']
         check('settings: the dialog layout id comes from the theme read and lands in f',
-              len(k_calls) == 1 and len(writes) == 1, f'K={k_calls} writes={writes}')
-    c, ins = body(dl, f"{B['fragment_args']}->f(Landroid/os/Bundle;)V")
+              len(z_calls) == 1 and len(writes) == 1, f'z={z_calls} writes={writes}')
+    c, ins = body(dl, f"{B['fragment_args']}->e(Landroid/os/Bundle;)V")
     if check('settings: the dialog base still reads the layout id', ins is not None):
         reads = [a for _pc, mn, a in ins
                  if mn.startswith('iget') and a.rsplit(', ', 1)[-1] == f'{dlg}->f:I']
