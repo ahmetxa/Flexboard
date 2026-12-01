@@ -11,43 +11,62 @@ import android.content.Context;
  * {@code Resources#getIdentifier} load-bearing, and its third argument is the problem.
  *
  * <p>{@code getIdentifier}'s {@code defPackage} is matched against the <em>resource table's</em>
- * package name, not the application's. Those are the same thing in a normal build and are not
- * here: {@code installAsGboardClonePatch} ships on by default and rewrites the package in
- * AndroidManifest.xml, while {@code resources.arsc} still names itself
- * {@code com.google.android.inputmethod.latin}. Passing {@code context.getPackageName()} on a
- * cloned build therefore asks for a package the table does not contain, and a miss returns 0 —
- * which as a resource id means a blank settings screen and an icon pack that resolves to nothing.
+ * package name, not the application's. Those can diverge in either direction:
+ * <ul>
+ *   <li>{@code installAsGboardClonePatch} ships on by default and rewrites the manifest package to
+ *       {@code dev.jz6.com.google.android.inputmethod.latin}, while an unrewritten
+ *       {@code resources.arsc} keeps {@code com.google.android.inputmethod.latin};</li>
+ *   <li>conversely, a root-mounted or split-APK install running under
+ *       {@code com.google.android.inputmethod.latin} may carry a patched {@code resources.arsc}
+ *       whose package name was rewritten to {@code dev.jz6.com.google.android.inputmethod.latin}.</li>
+ * </ul>
+ * Passing only {@code context.getPackageName()} misses whichever table carries the other name and
+ * returns 0 — which as a resource id means a blank settings screen and an icon pack that resolves
+ * to nothing.
  *
- * <p>In practice the lookup does resolve today, so something between here and the table is
- * reconciling the two names — most likely the encoder rewriting the package when the manifest
- * changes. This does not depend on that continuing to be true. It asks the way the app is named
- * first, and falls back to the name the table was built with, which costs nothing when the first
- * attempt succeeds and keeps the feature working if the encoder ever stops.
+ * <p>Asking the runtime package name first and falling back to both {@link #STOCK_PACKAGE_NAME}
+ * and {@link #PATCHED_PACKAGE_NAME} handles every combination without hardcoding ids.
  */
 public final class ResourceIds {
 
     /**
      * Must match {@code Constants.GBOARD_PACKAGE_NAME} in the patches; the constants checker
-     * holds the two together. This is the name baked into {@code resources.arsc}, which is the
-     * package the table answers to regardless of what the manifest was renamed to.
+     * holds the two together.
      */
     private static final String STOCK_PACKAGE_NAME = "com.google.android.inputmethod.latin";
+
+    /**
+     * Must match {@code Constants.GBOARD_PATCHED_PACKAGE_NAME} in the patches; the constants
+     * checker holds the two together. Used when {@code resources.arsc} carries the cloned package
+     * while the process runs under {@link #STOCK_PACKAGE_NAME} (e.g. root mount).
+     */
+    private static final String PATCHED_PACKAGE_NAME = "dev.jz6.com.google.android.inputmethod.latin";
 
     private ResourceIds() {}
 
     /**
      * The id of {@code type/name}, or 0 when this build has no such resource.
      *
-     * <p>{@code getIdentifier} answers a missing name with 0. The fragment's {@code aB()} returns
+     * <p>{@code getIdentifier} answers a missing name with 0. The fragment's {@code aA()} returns
      * that id and displays a blank settings screen if no XML resolves; a missing hotkey drawable
      * instead falls back to its existing/default icon. A broken Context can still throw.
      */
     public static int byName(Context context, String type, String name) {
         android.content.res.Resources resources = context.getResources();
-        int id = resources.getIdentifier(name, type, context.getPackageName());
+        String runtimePackage = context.getPackageName();
+        int id = resources.getIdentifier(name, type, runtimePackage);
         if (id != 0) {
             return id;
         }
-        return resources.getIdentifier(name, type, STOCK_PACKAGE_NAME);
+        if (!STOCK_PACKAGE_NAME.equals(runtimePackage)) {
+            id = resources.getIdentifier(name, type, STOCK_PACKAGE_NAME);
+            if (id != 0) {
+                return id;
+            }
+        }
+        if (!PATCHED_PACKAGE_NAME.equals(runtimePackage)) {
+            return resources.getIdentifier(name, type, PATCHED_PACKAGE_NAME);
+        }
+        return 0;
     }
 }

@@ -560,6 +560,26 @@ def _check_stock_package_name(problems):
         )
 
 
+def _check_patched_package_name(problems):
+    """The extension's cloned fallback package matches Constants.GBOARD_PATCHED_PACKAGE_NAME."""
+    kt = re.search(
+        r'const val GBOARD_PATCHED_PACKAGE_NAME\s*=\s*"([^"]+)"',
+        (PATCHES / "dev/jz6/flexboard/patches/shared/Constants.kt").read_text(),
+    )
+    java = _java_string_constant("PATCHED_PACKAGE_NAME")
+    if not kt or not java:
+        problems.append(
+            f"  patched package name check parsed nothing: patches {kt and kt.group(1)!r}, "
+            f"extension {java!r}"
+        )
+    elif kt.group(1) != java:
+        problems.append(
+            f"  Constants.GBOARD_PATCHED_PACKAGE_NAME is {kt.group(1)!r} but ResourceIds."
+            f"PATCHED_PACKAGE_NAME is {java!r} — the cloned resource-name fallback points at a "
+            f"package the table does not answer to"
+        )
+
+
 
 def _check_settings_row_mirror(problems):
     """SettingsScreenPatch and the resource replay agree on the row the patch writes.
@@ -1035,6 +1055,7 @@ def main():
     _check_section_sentinels(problems)
     _check_admitted_ids(problems)
     _check_stock_package_name(problems)
+    _check_patched_package_name(problems)
     _check_hidden_features_count(problems)
     _check_allowed_set_sentinel(problems)
     _check_settings_row_mirror(problems)

@@ -30,6 +30,20 @@ public final class FakeContext extends Context {
 
     private final Map<String, Map<String, Object>> stores = new HashMap<>();
     private final Map<Integer, String> resources = new HashMap<>();
+    private final Map<String, Integer> identifiers = new HashMap<>();
+    private String packageName = "com.google.android.inputmethod.latin";
+
+    /** Override the runtime package name returned by {@link #getPackageName()}. */
+    public FakeContext withPackageName(String name) {
+        this.packageName = name;
+        return this;
+    }
+
+    /** Register a named resource identifier under a specific resource-table package name. */
+    public FakeContext withIdentifier(String pkg, String type, String name, int id) {
+        identifiers.put(pkg + ":" + type + "/" + name, id);
+        return this;
+    }
 
     private SharedPreferences preferences(final Map<String, Object> store) {
         return new SharedPreferences() {
@@ -134,7 +148,7 @@ public final class FakeContext extends Context {
 
     @Override
     public String getPackageName() {
-        return "com.google.android.inputmethod.latin";
+        return packageName;
     }
 
     private final android.content.res.Resources drawableResources = new android.content.res.Resources() {
@@ -145,6 +159,12 @@ public final class FakeContext extends Context {
                 throw new NotFoundException();
             }
             return value;
+        }
+
+        @Override
+        public int getIdentifier(String name, String defType, String defPackage) {
+            Integer id = identifiers.get(defPackage + ":" + defType + "/" + name);
+            return id == null ? 0 : id;
         }
     };
 

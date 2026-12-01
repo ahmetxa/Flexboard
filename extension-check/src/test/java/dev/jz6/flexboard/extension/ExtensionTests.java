@@ -5,6 +5,7 @@ import android.view.MotionEvent;
 
 import dev.jz6.flexboard.extension.diagnostic.CrashRecorder;
 import dev.jz6.flexboard.extension.flags.LockedFlags;
+import dev.jz6.flexboard.extension.ResourceIds;
 import dev.jz6.flexboard.extension.prefs.GboardSettings;
 import dev.jz6.flexboard.extension.gesture.SwipeUp;
 import dev.jz6.flexboard.extension.toolbar.Hotkeys;
@@ -59,6 +60,10 @@ public final class ExtensionTests {
         aConfirmedTakeoverKeepsTheSwipe();
         unlockedFlagIsNotLocked();
         lockedFlagReportsLockedAndIgnoresBlankOrNull();
+        resourceLookupPrefersRuntimePackage();
+        resourceLookupFallsBackToStockPackage();
+        resourceLookupFallsBackToPatchedPackage();
+        resourceLookupReturnsZeroWhenAbsent();
 
         System.out.printf("%d checks, %d failed%n", checks, failures);
         if (failures > 0) {
@@ -433,6 +438,40 @@ public final class ExtensionTests {
             LockedFlags.clearForTesting();
         }
         falsy("clearForTesting resets locked flags", LockedFlags.isLocked("enable_agentic_dictation"));
+    }
+
+    // ---------------------------------------------------------------- resource id fallback
+
+    private static void resourceLookupPrefersRuntimePackage() {
+        FakeContext context = new FakeContext()
+            .withPackageName("dev.jz6.com.google.android.inputmethod.latin")
+            .withIdentifier("dev.jz6.com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170001)
+            .withIdentifier("com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170002);
+        equal("runtime package wins when both exist",
+            "0x7f170001", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
+    }
+
+    private static void resourceLookupFallsBackToStockPackage() {
+        FakeContext context = new FakeContext()
+            .withPackageName("dev.jz6.com.google.android.inputmethod.latin")
+            .withIdentifier("com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170002);
+        equal("cloned runtime package falls back to stock resource table",
+            "0x7f170002", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
+    }
+
+    private static void resourceLookupFallsBackToPatchedPackage() {
+        FakeContext context = new FakeContext()
+            .withPackageName("com.google.android.inputmethod.latin")
+            .withIdentifier("dev.jz6.com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f17124d);
+        equal("stock runtime package (root mount) falls back to patched resource table",
+            "0x7f17124d", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
+    }
+
+    private static void resourceLookupReturnsZeroWhenAbsent() {
+        FakeContext context = new FakeContext()
+            .withPackageName("com.google.android.inputmethod.latin");
+        equal("missing resource returns 0",
+            "0", String.valueOf(ResourceIds.byName(context, "xml", "flexboard_settings")));
     }
 
     // ---------------------------------------------------------------- harness
