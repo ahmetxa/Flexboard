@@ -1,3 +1,7 @@
+# [2.5.4-dev.1](https://github.com/ahmetxa/Flexboard/compare/v2.5.4-dev.0...v2.5.4-dev.1) (2026-12-01)
+
+* **Gboard:** Fall back to patched package name in ResourceIds.byName
+
 # [2.5.4-dev.0](https://github.com/ahmetxa/Flexboard/compare/v2.5.3...v2.5.4-dev.0) (2026-12-01)
 
 * **Gboard:** Lock patched Phenotype flags against runtime overrides
