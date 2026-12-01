@@ -87,7 +87,11 @@ BINDINGS = {
     # flag's holder class by carrying the flag's name string rather than naming the class, so the
     # holders need no bindings -- Ljpf; had one and no longer does. Names move every build; the
     # strings inside are what R8 cannot move.
+    # holds the stock defaults, and the runtime flag implementation + layer enum that FlagLocking
+    # hooks to prevent Phenotype sync / flag_value reloads from overriding patched flags.
     'flag_store': 'Lodl;',
+    'flag_impl': 'Lodo;',
+    'flag_layer': 'Loet;',
     # Letters that used to sit inline in the check bodies below, where the module docstring's
     # "edit BINDINGS and the register counts; everything else is structural and should carry
     # over untouched" was a promise this file did not keep. They fail loudly rather than
@@ -262,6 +266,16 @@ EXPECTED = {
     'vibration_mode_class': 'Lpoi;',
     'vibration_mode_method': 'b',
     'vibration_mode_registers': 7,
+    # ---- phenotype flag locking
+    'flag_impl_clinit_registers': 1,
+    'flag_impl_set_registers': 4,
+    'flag_impl_set_ins': 3,
+    'locked_stock_true_flags': [
+        'config_agentic_dictation',
+        'enable_jetson_in_toolbar',
+        'filter_rambler_contributed_input_view_session',
+        'nga_enable_undo_delete',
+    ],
     # Lpoj;->n()Z was pinned here while the patch overwrote it. It does not any more -- the
     # method is isVibrationEnabled, not a suppression gate, and blanking it turned the vibrator
     # off. Nothing reads these now, and a pin in front of no edit can only fail a build that
@@ -2604,6 +2618,65 @@ def run(dl, apk=None):
         # silently overwrites the wrong instructions.
         check('vibration: mode method opens with sget-object',
               ins[0][1] == 'sget-object', ins[0][1])
+
+    # ---- phenotype flag locking
+    flag_impl = B['flag_impl']
+    flag_layer = B['flag_layer']
+    impl_af = class_access_flags(dl, flag_impl)
+    check('flag lock: flag impl class is present and public',
+          impl_af is not None and bool(impl_af & 0x1), f'af={impl_af}')
+    flag_name_field = f'{flag_impl}->a:Ljava/lang/String;'
+    flag_default_field = f'{flag_layer}->a:{flag_layer}'
+    check('flag lock: flag name field exists on flag impl',
+          field_access_flags(dl, flag_name_field) is not None, flag_name_field)
+    default_field_af = field_access_flags(dl, flag_default_field)
+    check('flag lock: DEFAULT layer static field exists on flag layer enum',
+          default_field_af is not None and bool(default_field_af & 0x8),
+          f'af={default_field_af}')
+
+    clinit_desc = f'{flag_impl}-><clinit>()V'
+    c, ins = body(dl, clinit_desc)
+    if check('flag lock: flag impl clinit exists', ins is not None, clinit_desc):
+        check('flag lock: clinit register count',
+              c['registers'] == E['flag_impl_clinit_registers'],
+              f'got {c["registers"]}')
+        check('flag lock: clinit ins count', c['ins'] == 0, f'got {c["ins"]}')
+        maf = method_access_flags(dl, clinit_desc)
+        check('flag lock: clinit is static', maf is not None and bool(maf & 0x8), f'af={maf}')
+        values_desc = f'{flag_layer}->values()[{flag_layer}'
+        check('flag lock: clinit opens with values() call',
+              bool(ins) and ins[0][1] == 'invoke-static' and values_desc in (ins[0][2] or ''),
+              str(ins[0] if ins else None))
+        check('flag lock: clinit ends with return-void',
+              bool(ins) and ins[-1][1] == 'return-void',
+              str(ins[-1] if ins else None))
+
+    set_desc = f'{flag_impl}->q({flag_layer}Ljava/lang/Object;)Z'
+    c, ins = body(dl, set_desc)
+    if check('flag lock: flag setter exists', ins is not None, set_desc):
+        check('flag lock: setter register count',
+              c['registers'] == E['flag_impl_set_registers'],
+              f'got {c["registers"]}')
+        check('flag lock: setter ins count',
+              c['ins'] == E['flag_impl_set_ins'],
+              f'got {c["ins"]}')
+        maf = method_access_flags(dl, set_desc)
+        check('flag lock: setter is non-static',
+              maf is not None and not (maf & 0x8), f'af={maf}')
+        check('flag lock: setter opens with sget-object on DEFAULT layer',
+              len(ins) >= 2 and ins[0][1] == 'sget-object' and flag_default_field in (ins[0][2] or ''),
+              str(ins[0] if ins else None))
+        check('flag lock: setter immediately branches with if-ne',
+              len(ins) >= 2 and ins[1][1] == 'if-ne',
+              str(ins[1] if len(ins) >= 2 else None))
+
+    for flag in E['locked_stock_true_flags']:
+        owner = find_string_holder(dl, flag)
+        _c, hins = body(dl, f'{owner}-><clinit>()V') if owner else (None, None)
+        layout = flag_layout(hins, flag) if hins else None
+        if check(f'flag lock: stock-true flag {flag} is locatable', layout is not None, str(owner)):
+            check(f'flag lock: {flag} still ships enabled in DEFAULT',
+                  layout['effective'] == 1, f"effective={layout['effective']}")
 
     failed = check.finish()
     print('resolved handler Context field: ', handler_ctx)

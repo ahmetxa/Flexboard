@@ -13,6 +13,7 @@ import dev.jz6.flexboard.patches.shared.destinationRegistersOrEmpty
 import dev.jz6.flexboard.patches.shared.flagHolderClinit
 import dev.jz6.flexboard.patches.shared.invokeRegisterAt
 import dev.jz6.flexboard.patches.shared.invokeRegisterCount
+import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
 import dev.jz6.flexboard.patches.shared.opcodeName
 import dev.jz6.flexboard.patches.shared.registersRead
 import dev.jz6.flexboard.patches.shared.sole
@@ -103,6 +104,7 @@ val hapticPrimitivesPatch = bytecodePatch(
 
     execute {
         lowerHapticMinimumSdk()
+        lockPhenotypeFlags(VIBRATION_EFFECT_MIN_SDK)
     }
 }
 

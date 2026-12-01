@@ -123,6 +123,8 @@ internal fun BytecodePatchContext.forceFlagsOn(
         "These Phenotype flags are not declared anywhere in the dex: ${missing.sorted()} — " +
             "Gboard has renamed or dropped them; silently enabling only a subset is not success."
     }
+
+    lockPhenotypeFlags(*names)
 }
 
 /**

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.MotionEvent;
 
 import dev.jz6.flexboard.extension.diagnostic.CrashRecorder;
+import dev.jz6.flexboard.extension.flags.LockedFlags;
 import dev.jz6.flexboard.extension.prefs.GboardSettings;
 import dev.jz6.flexboard.extension.gesture.SwipeUp;
 import dev.jz6.flexboard.extension.toolbar.Hotkeys;
@@ -56,6 +57,8 @@ public final class ExtensionTests {
         aDiagonalMoveDoesNotClaimTheGesture();
         aRefusedTakeoverReleasesTheSwipe();
         aConfirmedTakeoverKeepsTheSwipe();
+        unlockedFlagIsNotLocked();
+        lockedFlagReportsLockedAndIgnoresBlankOrNull();
 
         System.out.printf("%d checks, %d failed%n", checks, failures);
         if (failures > 0) {
@@ -405,6 +408,31 @@ public final class ExtensionTests {
         falsy("an empty slot is not shown", Hotkeys.shown(context, 1));
         Hotkeys.setText(context, 1, "  ");
         falsy("a whitespace-only slot is not shown", Hotkeys.shown(context, 1));
+    }
+
+    // ---------------------------------------------------------------- phenotype flag locking
+
+    private static void unlockedFlagIsNotLocked() {
+        LockedFlags.clearForTesting();
+        falsy("an unknown flag starts unlocked", LockedFlags.isLocked("enable_agentic_dictation"));
+        falsy("null flag is never locked", LockedFlags.isLocked(null));
+        falsy("empty flag is never locked", LockedFlags.isLocked(""));
+    }
+
+    private static void lockedFlagReportsLockedAndIgnoresBlankOrNull() {
+        LockedFlags.clearForTesting();
+        try {
+            LockedFlags.lock(null);
+            LockedFlags.lock("");
+            LockedFlags.lock("enable_agentic_dictation");
+            truthy("locked flag reports locked", LockedFlags.isLocked("enable_agentic_dictation"));
+            falsy("unrelated flag remains unlocked", LockedFlags.isLocked("enable_grammar_checker"));
+            falsy("null lock call was ignored", LockedFlags.isLocked(null));
+            falsy("empty lock call was ignored", LockedFlags.isLocked(""));
+        } finally {
+            LockedFlags.clearForTesting();
+        }
+        falsy("clearForTesting resets locked flags", LockedFlags.isLocked("enable_agentic_dictation"));
     }
 
     // ---------------------------------------------------------------- harness

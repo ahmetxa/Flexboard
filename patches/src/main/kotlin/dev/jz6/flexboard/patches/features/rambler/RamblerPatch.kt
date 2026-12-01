@@ -12,6 +12,7 @@ import dev.jz6.flexboard.patches.shared.flagHolderClinit
 import dev.jz6.flexboard.patches.shared.forceFlagsOn
 import dev.jz6.flexboard.patches.shared.invokeRegisterAt
 import dev.jz6.flexboard.patches.shared.invokeRegisterCount
+import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
 import dev.jz6.flexboard.patches.shared.opcodeName
 import dev.jz6.flexboard.patches.shared.registersRead
 import dev.jz6.flexboard.patches.shared.sole
@@ -112,6 +113,13 @@ val ramblerPatch = bytecodePatch(
         )
 
         raiseActivationType()
+
+        lockPhenotypeFlags(
+            AD_ACTIVATION_TYPE,
+            "config_agentic_dictation",
+            "enable_jetson_in_toolbar",
+            "filter_rambler_contributed_input_view_session",
+        )
     }
 }
 

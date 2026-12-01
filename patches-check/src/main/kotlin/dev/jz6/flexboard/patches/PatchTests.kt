@@ -1,6 +1,8 @@
 package dev.jz6.flexboard.patches
 
 import dev.jz6.flexboard.patches.shared.PACKED_INVOKE_REGISTER_LIMIT
+import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
+import dev.jz6.flexboard.patches.shared.lockedPhenotypeFlags
 import dev.jz6.flexboard.patches.shared.sole
 import dev.jz6.flexboard.patches.shared.validateScratchRegisters
 
@@ -41,6 +43,7 @@ fun main() {
     instructionTests()
     resolveTests()
     xmlTests()
+    flagLockingTests()
 
     println("$checks checks, $failures failed")
     if (checks < MINIMUM_CHECKS) {
@@ -107,6 +110,38 @@ private fun soleHelper() {
     var reported = -1
     runCatching { listOf(1, 2, 3).sole { reported = it; "boom" } }
     equal("the message is handed the real count", "3", reported.toString())
+}
+
+private fun flagLockingTests() {
+    lockedPhenotypeFlags.clear()
+    try {
+        accepts("locking valid flag names") {
+            lockPhenotypeFlags(
+                "enable_agentic_dictation",
+                "ad_activation_type",
+                "enable_agentic_dictation",
+            )
+        }
+        equal(
+            "lockedPhenotypeFlags records unique flag names",
+            setOf("enable_agentic_dictation", "ad_activation_type").toString(),
+            lockedPhenotypeFlags.toSet().toString(),
+        )
+        rejects("blank flag name", "blank") {
+            lockPhenotypeFlags("   ")
+        }
+        rejects("flag name with quote", "unsafe") {
+            lockPhenotypeFlags("bad\"flag")
+        }
+        rejects("flag name with backslash", "unsafe") {
+            lockPhenotypeFlags("bad\\flag")
+        }
+        rejects("flag name with newline", "unsafe") {
+            lockPhenotypeFlags("bad\nflag")
+        }
+    } finally {
+        lockedPhenotypeFlags.clear()
+    }
 }
 
 // ------------------------------------------------------------------ harness

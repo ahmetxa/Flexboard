@@ -3,6 +3,9 @@ package dev.jz6.flexboard.patches.features.undo
 import app.morphe.patcher.patch.bytecodePatch
 import dev.jz6.flexboard.patches.shared.Constants.COMPATIBILITY_GBOARD
 import dev.jz6.flexboard.patches.shared.basePatch
+import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
+
+private const val UNDO_DELETE_FLAG = "nga_enable_undo_delete"
 /**
  * Swipe right, after the delete gesture has ended, to put back the words it removed.
  *
@@ -62,5 +65,6 @@ val swipeRightToUndoPatch = bytecodePatch(
         // No `checkPreferenceStorePins()` here any more: this patch reads no preference, so the
         // store's descriptors are not among the things it can be broken by.
         latinImeHandleEventFingerprint().method.undoOnRightwardScrub()
+        lockPhenotypeFlags(UNDO_DELETE_FLAG)
     }
 }

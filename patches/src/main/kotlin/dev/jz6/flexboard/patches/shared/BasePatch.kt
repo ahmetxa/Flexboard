@@ -27,6 +27,11 @@ internal val basePatch = bytecodePatch(
     dependsOn(settingsScreenPatch)
 
     execute {
+        lockedPhenotypeFlags.clear()
         publishInputMethodService()
+    }
+
+    finalize {
+        emitPhenotypeFlagLocks()
     }
 }

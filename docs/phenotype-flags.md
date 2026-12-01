@@ -276,11 +276,19 @@ Two ways to change what a flag reads as.
 
 **Rewriting the compiled default** — what Flexboard does. `forceFlagsOn` finds the
 `const-string` + `const/4` + factory triple in a `<clinit>` and flips the zero. Zero runtime cost,
-nothing to maintain at execution time, and it is verifiable at patch time. Three limits: it is
-boolean-only as written; it cannot touch a flag whose default is hoisted and shared without the
-isolating emission; and it changes the *fallback*, so a Phenotype push would override it. (The last
-is theoretical for a resigned build, which never receives a push — but it is the reason
-`docs/toolbar-capacity.md` lists a read hook as the more robust option for the capacity flag.)
+nothing to maintain at execution time, and it is verifiable at patch time. Two historical limits were
+that it was boolean-only as written and needed the `isolating` emission when a default was hoisted
+and shared. A third limit turned out not to be theoretical at all: even on a resigned build, Gboard's
+`PhenotypeModule` (`Lqlf` / `Lqla`) can still receive baseline configurations from Play Services into
+`Loet;->c` (`PHENOTYPE`, priority 1), and `FlagPersistModuleProvider$Module` (`Loei`) persists them
+to `flag_value` `SharedPreferences` across restarts — overriding the patched `DEFAULT` (`Loet;->a`,
+priority 0) values once synced.
+
+To prevent that without hooking every read on the hot path, `FlagLocking` registers every flag
+patched or relied upon by selected Flexboard patches into `LockedFlags` at `Lodo;-><clinit>()V` and
+guards `Lodo;->q(Loet;Ljava/lang/Object;)Z` so non-`DEFAULT` layer writes for locked flags return
+`false`. `DEFAULT` initialization still runs unchanged, unlocked flags keep receiving Phenotype
+updates, and persisted stale entries in `flag_value` are ignored (and pruned on later saves).
 
 **Hooking the flag read** — intercepting the accessor and substituting a value. One insertion covers
 every flag regardless of type, shared defaults stop mattering because nothing in the `<clinit>` is

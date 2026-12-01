@@ -15,6 +15,7 @@ import dev.jz6.flexboard.patches.shared.fieldReferenceOrNull
 import dev.jz6.flexboard.patches.shared.indexOfSoleCall
 import dev.jz6.flexboard.patches.shared.invokeRegisterAt
 import dev.jz6.flexboard.patches.shared.invokeRegisterCount
+import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
 import dev.jz6.flexboard.patches.shared.opcodeName
 import dev.jz6.flexboard.patches.shared.sole
 import dev.jz6.flexboard.patches.shared.stringOrNull
@@ -95,9 +96,9 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
  *
  * ## Known limits
  *
- * A Phenotype push would override the default and the capacity would revert — this edits the
- * fallback, not the served value. No override is present on 18.0.3; beating one would need a hook
- * on `Lodi;->g()` and an insertion, which is more machinery than the case currently justifies.
+ * The capacity flag (`config_max_access_points`) used to revert whenever a Phenotype push arrived;
+ * it is now locked against non-default layer writes via [lockPhenotypeFlags] alongside raising its
+ * fallback and constructor clamp.
  *
  * A user whose `access_points_count_on_bar` is already low still sees their own number and must
  * raise it in Gboard's own toolbar settings. Seeding it for them is exactly what produced the
@@ -120,6 +121,7 @@ val biggerToolbarPatch = bytecodePatch(
     execute {
         accessPointsBarStaticInitFingerprint().method.raiseFlagDefault()
         accessPointsBarConstructorFingerprint().method.raiseClamp()
+        lockPhenotypeFlags(MAX_ACCESS_POINTS_FLAG)
     }
 }
 
