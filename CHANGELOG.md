@@ -1,3 +1,7 @@
+# [2.5.4-dev.0](https://github.com/ahmetxa/Flexboard/compare/v2.5.3...v2.5.4-dev.0) (2026-12-01)
+
+* **Gboard:** Lock patched Phenotype flags against runtime overrides
+
 # [2.5.3](https://github.com/ahmetxa/Flexboard/compare/v2.5.0...v2.5.3) (2026-11-30)
 
 * **Gboard:** Bump version to 2.5.3-dev.6
