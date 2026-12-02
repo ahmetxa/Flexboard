@@ -14,6 +14,7 @@ import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstructio
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21s
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21t
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction31i
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction3rc
@@ -285,6 +286,63 @@ private fun booleanRewriterTests() {
         val wrong = clinitMethod(4, listOf(constStr(0, "long_not_bool"), constWide16(1, 0), invokeLong(0, 1), returnVoid()))
         rejects("boolean rewriter rejects long factory", "no longer a boolean flag") {
             wrong.rewriteBooleanFlagDefault("long_not_bool", 0, wrong.instructions.toList(), target = true, isolating = false)
+        }
+
+        // Lmjx;-style unrelated forward branch between hoisted const and flag declaration is safe.
+        val lmjxStyle = clinitMethod(3, listOf(
+            const4(1, 0),
+            const4(0, 1),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 0, 3),
+            const4(0, 0),
+            constStr(0, "rambler_toolbar"),
+            invoke2(BOOL_A, 0, 1),
+            moveResultObj(0),
+            constStr(0, "later_flag"),
+            invoke2(BOOL_A, 0, 1),
+            returnVoid(),
+        ))
+        accepts("unrelated forward branch before flag declaration is allowed") {
+            lmjxStyle.rewriteBooleanFlagDefault("rambler_toolbar", 4, lmjxStyle.instructions.toList(), target = true, isolating = true)
+        }
+
+        // Forward branch skipping default constant is rejected.
+        val skipConst = clinitMethod(3, listOf(
+            ImmutableInstruction21t(Opcode.IF_NEZ, 0, 3),
+            const4(1, 0),
+            constStr(0, "skip_const"),
+            invoke2(BOOL_A, 0, 1),
+            returnVoid(),
+        ))
+        rejects("branch skipping default constant is rejected", "skip the default constant") {
+            skipConst.rewriteBooleanFlagDefault("skip_const", 2, skipConst.instructions.toList(), target = true, isolating = true)
+        }
+
+        // Backward branch (loop) is rejected.
+        val backward = clinitMethod(3, listOf(
+            const4(1, 0),
+            constStr(0, "loop_flag"),
+            invoke2(BOOL_A, 0, 1),
+            ImmutableInstruction10t(Opcode.GOTO, -6),
+            returnVoid(),
+        ))
+        rejects("backward branch in clinit is rejected", "backward branch") {
+            backward.rewriteBooleanFlagDefault("loop_flag", 1, backward.instructions.toList(), target = true, isolating = true)
+        }
+
+        // Forward branch bypassing nextWrite to a later reader is rejected.
+        val bypassOverwrite = clinitMethod(3, listOf(
+            constStr(0, "bypass_nw"),
+            const4(1, 0),
+            invoke2(BOOL_A, 0, 1),
+            moveResultObj(0),
+            ImmutableInstruction21t(Opcode.IF_NEZ, 0, 3),
+            const4(1, 0),
+            constStr(0, "after_nw"),
+            invoke2(BOOL_A, 0, 1),
+            returnVoid(),
+        ))
+        rejects("branch bypassing overwrite before later read is rejected", "bypass the overwrite") {
+            bypassOverwrite.rewriteBooleanFlagDefault("bypass_nw", 0, bypassOverwrite.instructions.toList(), target = true, isolating = false)
         }
     }
 }

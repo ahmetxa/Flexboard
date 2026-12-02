@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 
 /**
@@ -286,11 +287,6 @@ internal fun escapeSmaliString(value: String): String = buildString(value.length
     }
 }
 
-private fun Instruction.isBranchOrSwitch(): Boolean {
-    val name = opcodeName()
-    return name.startsWith("GOTO") || name.startsWith("IF_") || name.endsWith("SWITCH")
-}
-
 private fun findDefaultConstIndex(
     body: List<Instruction>,
     nameIndex: Int,
@@ -314,17 +310,18 @@ private fun findDefaultConstIndex(
     return ownIndex to constIndex
 }
 
-private fun firstForwardReader(
+private fun forwardUsage(
     body: List<Instruction>,
     callIndex: Int,
     registers: Set<Int>,
-): Int? {
+): Pair<Int, Int?> {
     val nextWrite = (callIndex + 1 until body.size).firstOrNull { index ->
         body[index].destinationRegistersOrEmpty().any { it in registers }
     } ?: body.size
-    return (callIndex + 1 until nextWrite).firstOrNull { index ->
+    val laterReader = (callIndex + 1 until nextWrite).firstOrNull { index ->
         body[index].registersRead().any { it in registers }
     }
+    return nextWrite to laterReader
 }
 
 private fun restoreIndexAfterCall(body: List<Instruction>, callIndex: Int): Int {
@@ -332,9 +329,38 @@ private fun restoreIndexAfterCall(body: List<Instruction>, callIndex: Int): Int 
     return callIndex + if (movesResult) 2 else 1
 }
 
-private fun assertNoControlFlow(body: List<Instruction>, name: String, descriptor: String) {
-    check(body.none { it.isBranchOrSwitch() }) {
-        "\"$name\" holder $descriptor has control flow; constant sharing needs a CFG check"
+private fun assertSafeControlFlow(
+    body: List<Instruction>,
+    constIndex: Int,
+    nameIndex: Int,
+    callIndex: Int,
+    restoreIndex: Int,
+    nextWrite: Int,
+    name: String,
+    descriptor: String,
+) {
+    check(body.none { it is SwitchPayload || it.opcodeName().endsWith("SWITCH") }) {
+        "\"$name\" holder $descriptor contains a switch; control flow needs a CFG check"
+    }
+    for ((i, insn) in body.withIndex()) {
+        val op = insn.opcodeName()
+        if (!op.startsWith("GOTO") && !op.startsWith("IF_")) continue
+        val target = body.branchTargetIndex(i, "\"$name\" in $descriptor")
+        check(target > i) {
+            "\"$name\" holder $descriptor has a backward branch ($i -> $target); control flow needs a CFG check"
+        }
+        check(!(i < constIndex && target > constIndex)) {
+            "\"$name\" holder $descriptor has control flow ($i -> $target) that can skip the default constant at $constIndex"
+        }
+        check(i !in nameIndex until restoreIndex) {
+            "\"$name\" holder $descriptor has a control flow branch at $i inside the flag declaration"
+        }
+        check(target !in (nameIndex + 1)..restoreIndex) {
+            "\"$name\" holder $descriptor has control flow ($i -> $target) landing inside the flag declaration"
+        }
+        check(!(nextWrite < body.size && i in (callIndex + 1) until nextWrite && target > nextWrite)) {
+            "\"$name\" holder $descriptor has control flow ($i -> $target) that can bypass the overwrite at $nextWrite"
+        }
     }
 }
 
@@ -346,7 +372,6 @@ internal fun MutableMethod.rewriteBooleanFlagDefault(
     isolating: Boolean,
 ) {
     val descriptor = toDescriptor()
-    assertNoControlFlow(body, name, descriptor)
 
     val callIndex = booleanFlagCallIndex(body, nameIndex)
         ?: error(
@@ -387,6 +412,9 @@ internal fun MutableMethod.rewriteBooleanFlagDefault(
         "\"$name\" in $descriptor has non-boolean literal $literal"
     }
 
+    val (nextWrite, laterReader) = forwardUsage(body, callIndex, setOf(booleanRegister))
+    val restoreIndex = restoreIndexAfterCall(body, callIndex)
+
     val isReleaseOffFactory = callInsn.callsMethod(BOOLEAN_FLAG_RELEASE_OFF_FACTORY)
     if (isReleaseOffFactory) {
         check(target) {
@@ -398,6 +426,7 @@ internal fun MutableMethod.rewriteBooleanFlagDefault(
                 "\"$name\" in $descriptor already passes 0x1 to $BOOLEAN_FLAG_RELEASE_OFF_FACTORY " +
                     "so rewriting the factory call does not modify v$booleanRegister; drop it from isolating"
             }
+            assertSafeControlFlow(body, constIndex, nameIndex, callIndex, restoreIndex, nextWrite, name, descriptor)
             replaceBooleanReleaseOffCall(callIndex, callInsn, nameRegister, booleanRegister)
             return
         }
@@ -409,8 +438,9 @@ internal fun MutableMethod.rewriteBooleanFlagDefault(
         }
     }
 
+    assertSafeControlFlow(body, constIndex, nameIndex, callIndex, restoreIndex, nextWrite, name, descriptor)
+
     val targetLiteral = if (target) 1L else 0L
-    val laterReader = firstForwardReader(body, callIndex, setOf(booleanRegister))
     if (ownIndex == null || laterReader != null) {
         check(isolating) {
             val why = if (ownIndex == null) {
@@ -426,7 +456,6 @@ internal fun MutableMethod.rewriteBooleanFlagDefault(
         if (isReleaseOffFactory) {
             replaceBooleanReleaseOffCall(callIndex, callInsn, nameRegister, booleanRegister)
         }
-        val restoreIndex = restoreIndexAfterCall(body, callIndex)
         if (laterReader != null) {
             emitBooleanConst(restoreIndex, booleanRegister, literal, replace = false)
         }
@@ -494,7 +523,6 @@ internal fun MutableMethod.rewriteLongFlagDefault(
     isolating: Boolean,
 ) {
     val descriptor = toDescriptor()
-    assertNoControlFlow(body, name, descriptor)
 
     val callIndex = longFlagCallIndex(body, nameIndex)
         ?: error(
@@ -528,7 +556,10 @@ internal fun MutableMethod.rewriteLongFlagDefault(
         "\"$name\" already defaults to $literal in $descriptor — forcing $target would be a no-op"
     }
 
-    val laterReader = firstForwardReader(body, callIndex, pairRegs)
+    val (nextWrite, laterReader) = forwardUsage(body, callIndex, pairRegs)
+    val restoreIndex = restoreIndexAfterCall(body, callIndex)
+    assertSafeControlFlow(body, constIndex, nameIndex, callIndex, restoreIndex, nextWrite, name, descriptor)
+
     if (ownIndex == null || laterReader != null) {
         check(isolating) {
             val why = if (ownIndex == null) {
@@ -538,7 +569,6 @@ internal fun MutableMethod.rewriteLongFlagDefault(
             }
             "\"$name\" in $descriptor $why — pass it in isolating = ... to give it a constant of its own instead."
         }
-        val restoreIndex = restoreIndexAfterCall(body, callIndex)
         if (laterReader != null) {
             emitWideConst(restoreIndex, lowReg, literal, replace = false)
         }
@@ -596,7 +626,6 @@ internal fun MutableMethod.rewriteStringFlagDefault(
     isolating: Boolean,
 ) {
     val descriptor = toDescriptor()
-    assertNoControlFlow(body, name, descriptor)
 
     val callIndex = stringFlagCallIndex(body, nameIndex)
         ?: error(
@@ -626,7 +655,10 @@ internal fun MutableMethod.rewriteStringFlagDefault(
         "\"$name\" already defaults to \"$current\" in $descriptor — forcing the same value would be a no-op"
     }
 
-    val laterReader = firstForwardReader(body, callIndex, setOf(stringRegister))
+    val (nextWrite, laterReader) = forwardUsage(body, callIndex, setOf(stringRegister))
+    val restoreIndex = restoreIndexAfterCall(body, callIndex)
+    assertSafeControlFlow(body, constIndex, nameIndex, callIndex, restoreIndex, nextWrite, name, descriptor)
+
     if (ownIndex == null || laterReader != null) {
         check(isolating) {
             val why = if (ownIndex == null) {
@@ -636,7 +668,6 @@ internal fun MutableMethod.rewriteStringFlagDefault(
             }
             "\"$name\" in $descriptor $why — pass it in isolating = ... to give it a constant of its own instead."
         }
-        val restoreIndex = restoreIndexAfterCall(body, callIndex)
         if (laterReader != null) {
             val escapedOriginal = escapeSmaliString(current)
             addInstruction(restoreIndex, "const-string v$stringRegister, \"$escapedOriginal\"")
