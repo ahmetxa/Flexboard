@@ -1,0 +1,295 @@
+# Grup B Özelliklerini Açma Planı (Gboard 18.6.3)
+
+Bu belge, stok Gboard `18.6.3.1002251336-release-arm64-v8a` (`gboard-apk/`) kod tabanında yer alan ancak yeniden imzalanmış yapılarda (ve/veya Pixel dışı cihazlarda) devre dışı kalan **Grup B** özelliklerinin tamamını kontrollü, doğrulanabilir ve cihaz güvenliğini riske atmayan fazlar hâlinde açmak için hazırlanmış uygulama planıdır.
+
+- **Hedef APK sürümü:** `18.6.3.1002251336-release-arm64-v8a`
+- **Aktif dal / taban sürüm:** `dev` (`v2.5.4-dev.1` tabanı, `FlagLocking` + `ResourceIds` düzeltmeleri mevcut)
+- **Kapsanan Grup B hedefleri:**
+  1. Çevrimdışı Çeviri (`Offline Translate`)
+  2. Emoji Kitchen Göz Atma ve Sunucu / Gemma Arama (`Emoji Kitchen Browse`)
+  3. Pixel Theme Bundle (`PixelBundleBroadcastReceiver`)
+  4. Özel Çıkartma Sekmesi / Pixel Studio (`Custom Sticker Tab`)
+  5. Smart Dictation: Speech Enhancement & NGA SmartEdit / Assistant Voice Typing
+  6. Writing Tools / Proofread / Yeniden Yazma / Smart Reply v2 (**Hat 6A:** Sunucu Tabanlı v2, **Hat 6B:** Cihaz İçi AICore / SAPI)
+
+---
+
+## Değişmez Mühendislik Kuralları
+
+Bu projedeki önceki arıza ve dersler (`AGENTS.md`, `docs/phenotype-flags.md`, `docs/development.md`) gereği her faz aşağıdaki kurallara kesin olarak uymak zorundadır:
+
+1. **Her yeni yama `default = false` (opt-in) başlar:** Hiçbir yeni Grup B yaması cihazda doğrulanmadan varsayılan açık (`default = true`) yapılmaz. Test sırasında **`+Crash reporter (debug)`** daima seçilir.
+2. **Her değiştirilen veya güvenilen Phenotype bayrağı kilitlenir:** Play Services arka plan senkronizasyonu veya diskteki eski `flag_value.xml` dosyasının `DEFAULT` (`Loet;->a`) katmanını ezmesini önlemek için tüm bayraklar `lockPhenotypeFlags(...)` (`FlagLocking.kt` / `LockedFlags.java`, `Lodo;->q`) ile kilitlenir.
+3. **Her yeni opt-in yama kendi gate hatlarına sahip olur:** Yeni bir `default = false` yama eklendiğinde `tools/gate` içine kendisine ait `driver`, `verify` ve `--differs-from` (`emits`) hatları eklenir; tüm yeni pinler `tools/apk/preflight.py` dosyasına eklenir ve `README.md` içinde eşleşen `## <Patch Name>` başlığı yazılır. `patches-list.json` ve `README.md` içindeki `PATCHES_START`..`PATCHES_END` bloğu asla elle düzenlenmez.
+4. **Statik doğrulama ≠ cihaz doğrulaması:** `tools/gate`, `:driver:run`, `verify.py` ve `patched.py` yalnızca yamaların doğru derlenip geçerli DEX ürettiğini kanıtlar; ART sınıf yükleme reddi ve gerçek çalışma davranışı için her fazın sonunda gerçek cihaz + `adb logcat` doğrulaması zorunludur.
+5. **Dış sistem sınırlarına karşı dürüstlük (Feasibility kuralı):** Flexboard, Gboard APK içindeki bayrakları, `Build.*` / `PackageManager.hasSystemFeature` kapılarını ve `config_*` yardımcı değerlerini kaldırabilir/sağlayabilir; ancak harici Google sistem uygulamalarının (`com.google.android.aicore`, `com.google.android.apps.pixel.creativeassistant`, `com.google.android.apps.pixel.customizationbundle`, Google sunucu imza/kota doğrulamaları) Binder UID/imza kontrollerini veya cihazda kurulu olmayan sistem APK'larını aşamaz. Böyle bir dış duvarla karşılaşıldığında yama zorlanmaz, temiz biçimde **NO-GO / Dış Bağımlılık Engeli** olarak kayda geçirilip izole edilir.
+
+---
+
+## Çalışma Mimarisi: Hibrit Model (Fazlar Arası Temiz Sohbet + Faz İçi Alt-Ajanlar)
+
+Bağlam penceresinin (context window) DEX analizleri, Gradle/CI çıktıları ve ADB logcat dökümleri nedeniyle şişmesini önlemek için **Hibrit Orkestrasyon** uygulanır:
+
+- **Fazlar Arası (Temiz Sohbet Penceresi + Devir Teslim Promptu):**
+  - Her faz kendi sınırları içinde tamamlanır, commit edilir, aşağıdaki **Canlı Faz Durum Tablosu** güncellenir ve sohbet sonunda kullanıcıya kopyala-yapıştır hazır **Devir Teslim Promptu** üretilir.
+  - Sonraki faz yeni, temiz bir sohbet penceresinde yalnızca bu belgeyi ve devir teslim promptunu okuyarak başlar.
+- **Faz İçi (Koordinatör & Denetçi + Uzmanlaşmış Alt-Ajanlar):**
+  - Ana oturum **Koordinatör & Denetçi** rolünde kalır; yoğun arama/kodlama/doğrulama işlerini kapsamı net alt-ajanlara (`invoke_subagent`) devreder:
+    1. **DEX Araştırma Ajanı (`research`):** Sadece okuma yetkisiyle `gboard-apk` ve repo içinde sınıfları/çağrı zincirlerini inceler; koordinatöre ham smali yığını değil, kısa bir **bağlama (binding) ve bayrak tablosu** döndürür.
+    2. **Uygulama Ajanı (`self` veya alt uygulama birimi):** Yama Kotlin dosyasını, gerekirse `extensions/` Java kodunu, `:patches-check` birim testlerini, `tools/apk/preflight.py` pinlerini, `tools/gate` opt-in hatlarını ve `README.md` bölümünü yazar.
+    3. **Doğrulama & Denetim Ajanı:** `tools/gate`, CI `.mpp` indirme (`gh run download --repo ahmetxa/Flexboard`), `:driver:run`, `tools/apk/verify.py` ve `tools/apk/patched.py --stock gboard-apk` komutlarını çalıştırıp üretilen DEX'in boş olmadığını ve ART kurallarına uyduğunu doğrular.
+
+```mermaid
+flowchart LR
+    K["Koordinatör ve Denetçi"] --> A1["1. DEX Araştırma Ajanı (Salt Okunur)"]
+    A1 --> K
+    K --> A2["2. Uygulama Ajanı (Kod + Test + Pin)"]
+    A2 --> K
+    K --> A3["3. Doğrulama Ajanı (tools/gate + driver + verify)"]
+    A3 --> K
+    K --> C["4. Cihaz Testi ve ADB Logcat (Go/No-Go)"]
+    C --> D["5. Durum Tablosunu Güncelle ve Commit At"]
+    D --> H["6. Devir Teslim Promptunu Üret"]
+    H --> N["Yeni Temiz Sohbet Penceresi (Sonraki Faz)"]
+```
+
+---
+
+## Faz Durum Tablosu
+
+> Her faz tamamlandığında (veya engellendiğinde) koordinatör bu tabloyu günceller. Yeni sohbetteki koordinatör ilk iş olarak bu tabloyu okur.
+
+| Faz | Hedef | Durum | Commit / Sürüm | Cihaz Kararı (Go/No-Go) | Notlar |
+|---|---|---|---|---|---|
+| **Faz 0** | Tipli Phenotype Bayrak Motoru + Cihaz Yetkinlik Taraması | `TAMAMLANDI (ADB Cihaz Bekliyor)` | `b0dde7a` (`c66f535` + `b0dde7a`) | `CİHAZ BAĞLI DEĞİL` | `PhenotypeFlags.kt` (`forceBooleanFlags` a/m, `forceLongFlags`, `forceStringFlags`), `PhenotypeFlagsTests.kt` (227 JVM check), `tools/adb_probe_group_b.py` eklendi. CI `.mpp` (`46974723999`) ile `tools/gate` 17/17 PASS (0 SKIP). `Lodl;->m` semantiği doğrulandı (`default=false`, `arg1=allowOverride`). ADB probu cihaz bağlı olmadığı için `0 device` döndürdü; cihaz bağlanınca `py tools/adb_probe_group_b.py` koşulabilir. |
+| **Faz 1** | Çevrimdışı Çeviri (`Offline Translate`) | `BEKLEMEDE` | `-` | `-` | İlk dikey dilim; en düşük risk |
+| **Faz 2** | Emoji Kitchen Göz Atma & Arama (2A Sunucu / 2B SCAM-Gemma) | `BEKLEMEDE` | `-` | `-` | `Ljba;->a`, `Loaq;->f`, `Liuh;->r/s` |
+| **Faz 3** | Pixel Theme Bundle (`PixelBundleBroadcastReceiver`) | `BEKLEMEDE` | `-` | `-` | `SDK_INT >= 36` + `"Google"` kapısı |
+| **Faz 4** | Özel Çıkartma Sekmesi / Pixel Studio (`Custom Sticker Tab`) | `BEKLEMEDE` | `-` | `-` | `Livh;->b/c`, `Liwz;->a` + crash koruması |
+| **Faz 5** | Smart Dictation (5A Speech Enhancement / 5B NGA SmartEdit) | `BEKLEMEDE` | `-` | `-` | `Lvbx;->e()`, `Lrhf;`, `Lsbr;`, `Lomz;` |
+| **Faz 6** | Writing Tools / Proofread (6A Sunucu v2 / 6B AICore SAPI) | `BEKLEMEDE` | `-` | `-` | En yüksek risk; izole iki hat + Crash Reporter zorunlu |
+| **Faz 7** | Konsolidasyon, Gate Genişletme, Dokümantasyon ve Pre-Release | `BEKLEMEDE` | `-` | `-` | Sadece çalışan yamalar kalır; `-dev.N` yayını |
+
+---
+
+## Detaylı Faz Planı (Faz 0 → Faz 7)
+
+### Faz 0: Ortak Altyapı — Tipli Phenotype Bayrak Motoru ve Cihaz Yetkinlik Taraması
+
+- **Amaç:** Grup B özelliklerinin çoğu yalnızca tek bir boolean bayrakla değil, yanında gelen `long` (arka uç seçici, sürüm kodu, kapasite) ve `String` (dil/locale izin listeleri, model URL'leri, izinli sürüm listesi) bayraklarıyla birlikte çalışır. Bu faz, ortak altyapıyı kurar ve hedef telefonun harici sistem yeteneklerini (AICore, TTS, Pixel Studio vb.) tespit eder.
+- **Mevcut Durum (`PhenotypeFlags.kt`):** Şu anda yalnızca `Lodl;->a(Ljava/lang/String;Z)Lodi;` ve ayrı dosya içi `flagHolderClinit` (`Lodl;->c(Ljava/lang/String;J)Lodi;`) yardımcıları mevcuttur. `Lolr;->a` (`enable_writing_tools_v2`) gibi bazı boolean bayraklar ise `Lodl;->m(Ljava/lang/String;Z)Lodi;` ile tanımlanmıştır.
+- **Yapılacaklar:**
+  1. `patches/src/main/kotlin/dev/jz6/flexboard/patches/shared/PhenotypeFlags.kt` içinde mevcut `forceFlagsOn(...)` sözleşmesini bozmadan tipli yardımcılar ekle:
+     - Boolean desteği: hem `Lodl;->a(Ljava/lang/String;Z)Lodi;` hem `Lodl;->m(Ljava/lang/String;Z)Lodi;` fabrikalarını destekleyen, `true` veya `false` yazabilen ve ortak yazmaç (register) izolasyonunu (`isolating`) koruyan yapı.
+     - `forceLongFlags(...)` (`Lodl;->c(Ljava/lang/String;J)Lodi;`): `CONST_WIDE` genişlik, önceki yazma/sonraki okuma ve dallanma (CFG) kontrolleriyle güvenli literal değişimi (`RamblerPatch.kt` ve `HapticPrimitivesPatch.kt` içindeki mevcut kanıtlanmış mantık genelleştirilir, ancak Faz 0'da çalışan mevcut yamalar gereksiz yere riske atılmaz).
+     - `forceStringFlags(...)` (`Lodl;->e(Ljava/lang/String;Ljava/lang/String;)Lodi;`): `const-string` ile verilen varsayılan string'i güvenli biçimde değiştiren, ortak yazmaç paylaşılıyorsa çağrı öncesi izole `const-string` ekleyen ve sonrasını koruyan yardımcı.
+     - Üç yardımcının tamamı değiştirdiği bayrakları otomatik olarak `lockPhenotypeFlags(...)` (`FlagLocking.kt`) içine kaydeder.
+  2. `patches-check/` altında yeni tipli yardımcılar (özellikle ortak yazmaç izolasyonu, yanlış fabrika reddi ve `Lodl;->m` / `Lodl;->e` senaryoları) için sahte DEX/metot testleri yaz.
+  3. Salt okunur bir cihaz yetkinlik kontrol aracı (`tools/adb_probe_group_b.py` veya muadili) hazırla ve bağlı telefonda çalıştır:
+     - `Build.VERSION.SDK_INT`, üretici/model
+     - `com.google.android.aicore` (kurulu mu, `versionCode >= 296390` mı?)
+     - `com.google.android.tts` (kurulu mu, `versionCode >= 210576393` mı?)
+     - `com.google.android.as` (`TranslationManager` sağlayıcısı durumu)
+     - `com.google.android.apps.pixel.creativeassistant` (kurulu mu, `versionName` `"stub"` içeriyor mu?)
+     - `com.google.android.apps.pixel.customizationbundle` (kurulu mu?)
+     - `pm list features` içinde `PIXEL_2024_EXPERIENCE` / `PIXEL_2025_EXPERIENCE` varlığı
+- **Doğrulama:** `tools/gate` (`compile`, `extension`, `patch helpers`, `unit tests`, `delegates`, `constants`, `dex pins`, `emission lint`, `preflight`, `resources`) + ADB prob çıktısının `Faz Durum Tablosu` notlarına kaydedilmesi.
+- **Bitiş Kriteri:** Tüm JVM testleri ve `tools/gate` yeşil; cihazdaki harici APK/özellik matrisi net biçimde belgelenmiş ve Faz 0 commit'i atılmış.
+
+---
+
+### Faz 1: Çevrimdışı Çeviri (`Offline Translate`) — İlk Dikey Dilim
+
+- **Doğrulanmış DEX Bulguları (`gboard-apk` 18.6.3):**
+  - Bayrak: `Lkfp;->B:Lodi;` (`offline_translate`, `Lodl;->a`, varsayılan `false`).
+  - Tek çalışma zamanı okuyucusu: `Lkfp;->fw(Loyq;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Loax;)Z`.
+  - Mantık: `SDK_INT >= 31` ve `Lkfp;->B == true` ise `Lkeb(new SystemTranslateProvider(context), onlineProvider)` oluşturulur; `SystemTranslateProvider` Android sistemindeki `context.getSystemService("translation")` (`android.view.translation.TranslationManager`) servisini kullanır.
+- **Tarihsel Ders:** `v2.3.0`'da bu bayrak tek başına açılmış ancak yalnızca ağ kapalıyken çeviri çubuğuna bakılıp sonuç alınamadığı için (`docs/phenotype-flags.md`) kaldırılmıştı; nedeni ise `FlagLocking` öncesi Play Services'in değeri geri ezebilmesi ve cihazda `TranslationManager` dil paketlerinin olup olmadığının `logcat` ile doğrulanmamış olmasıdır.
+- **Yapılacaklar:**
+  1. Yeni `default = false` yama oluştur: `Offline Translate` (`patches/.../features/translate/OfflineTranslatePatch.kt`).
+  2. `offline_translate` bayrağını aç (`forceFlagsOn("offline_translate")` — `Lkfp;-><clinit>` yazmaç paylaşımı varsa `isolating` kontrol edilir) ve `lockPhenotypeFlags` ile kilitle.
+  3. `SystemTranslateProvider` veya `Lkfp` tarafında paket/dil listesi engelleyici ikincil bir kapı olup olmadığını DEX Ajanı ile doğrula.
+  4. `preflight.py` pinleri, `tools/gate` (`driver +offline-translate`, `verify`, `emits`) hatları ve `README.md` `## Offline Translate` bölümünü ekle.
+- **Doğrulama & Cihaz Go/No-Go Kapısı:**
+  - `tools/gate` + CI `.mpp` ile `patched.py` incelemesi (`Lkfp;-><clinit>()` içinde `0x1` doğrulaması).
+  - Cihazda Uçak Modu açıkken Gboard Çeviri çubuğunu aç ve `adb logcat` üzerinde `SystemTranslateProvider` / `TranslationManager` çıktısını incele.
+  - **GO:** Çökme yok; cihazda çevrimdışı çeviri paketleri (`com.google.android.as`) varsa çevrimdışı çeviri çalışır veya paket yoksa temiz biçimde çevrimiçi moda düşer. **NO-GO:** `TranslationManager` çağrısı yeniden imzalı APK'yı reddedip Gboard'u çökertirse (hatası yakalanmıyorsa) güvenli fallback eklenir veya dış duvar olarak belgelenir.
+
+---
+
+### Faz 2: Emoji Kitchen Göz Atma ve Arama (`Emoji Kitchen Browse`)
+
+- **Doğrulanmış DEX Bulguları (`gboard-apk` 18.6.3):**
+  - `Ljba;-><clinit>()`:
+    - `supported_languages_for_emoji_kitchen_browse` (`Ljba;->a`, `Lodl;->e`, varsayılan `""`) — `Lixy;->getModuleDef` içinde `Lqas` dil kapısı olarak okunur. Eski `v2.3.0` denemesinin sessizce başarısız olmasının ana sebeplerinden biri bu string bayrağın boş gelmesidir.
+    - `supported_languages_for_emoji_kitchen_search_in_browse` (`Ljba;->b`, `Lodl;->e`, varsayılan `"en"`).
+    - `emoji_kitchen_browse_skip_content_suggestion_display_condition` (`Ljba;->e`, `Lodl;->a`, varsayılan `false`).
+  - `Loaq;-><clinit>()`:
+    - `enable_emoji_kitchen_browse_entry_point_v2` (`Loaq;->f`, `Lodl;->a`, varsayılan `false` — `Lhxf;-><clinit>()` okur).
+  - `Liuh;-><clinit>()`:
+    - `enable_transition_between_emoji_and_emoji_kitchen_browse` (`Liuh;->p`, `Lodl;->a`, varsayılan `false`).
+    - `supported_languages_for_emoji_kitchen_server_search_engine` (`Liuh;->r`, `Lodl;->e`, varsayılan `"-"`).
+    - `enable_fallback_for_emoji_kitchen_search_server_error` (`Liuh;->s`, `Lodl;->a`, varsayılan `false`).
+  - `Liuw;-><clinit>()` ve `Lfkg;` / `Ljbp;` (Cihaz İçi SCAM / Embedding Gemma):
+    - `enable_emoji_kitchen_scam_index` (`Liuw;->a`, `false`), `emoji_kitchen_scam_index_data_file_group` (`Liuw;->c`, `Ltkw;` proto), `enable_ai_core_embedding_gemma` (`Lfkg;`), `enable_gemma_embedding_emoji_kitchen_ranker` (`Ljbp;`).
+- **İki Hatlı Strateji (Hat 2A + Hat 2B):**
+  - **Ön İnceleme (DEX Ajanı):** `Lixy;->getModuleDef`, `Lhxf;<clinit>` ve `Liuh;` okuyucularında Göz Atma (Browse) sekmesini açmak için hâlâ zorunlu boş MDD `data_file_group` kapısı (`Lhac` predicate'i) olup olmadığını çıkar.
+  - **Hat 2A (Sunucu Destekli Emoji Kitchen Göz Atma — AICore gerekmez):**
+    - `enable_emoji_kitchen_browse` (varsa `Lixy` modül kapısı), `enable_emoji_kitchen_browse_entry_point_v2`, `enable_transition_between_emoji_and_emoji_kitchen_browse`, `emoji_kitchen_browse_skip_content_suggestion_display_condition`, `enable_fallback_for_emoji_kitchen_search_server_error` boolean bayrakları + `supported_languages_for_emoji_kitchen_browse` ve `supported_languages_for_emoji_kitchen_server_search_engine` string bayraklarının `"en,tr"` / `"*"` (DEX mantığına uygun değer) olarak ayarlanması + gerekirse boş MDD `Lhac` kapısının güvenli biçimde gevşetilmesi.
+  - **Hat 2B (SCAM / AICore Embedding Gemma Arama):**
+    - Yalnızca Faz 0 cihaz probu cihazda uyumlu AICore gösterdiyse ayrı bir alt deney olarak denenir; MDD paketi cihazda inmiyorsa Hat 2A'yı etkilemeden kapatılır.
+- **Doğrulama & Cihaz Go/No-Go Kapısı:**
+  - `tools/gate` + opt-in driver/verify + `patched.py` + `README.md`.
+  - Cihazda Emoji sekmesi ve Emoji Kitchen Browse / Arama UI kontrolü, `adb logcat` üzerinde MDD/EmojiKitchen hata kontrolü.
+
+---
+
+### Faz 3: Pixel Theme Bundle (`PixelBundleBroadcastReceiver`)
+
+- **Doğrulanmış DEX Bulguları (`gboard-apk` 18.6.3):**
+  - `Lcom/google/android/libraries/inputmethod/pixelbundle/PixelBundleBroadcastReceiver;->onReceive(Landroid/content/Context;Landroid/content/Intent;)V`:
+    - `Build.VERSION.SDK_INT >= 36` kontrolü (`if-lt v7, v0, -> 152`)
+    - `Build.MANUFACTURER.equals("Google")` kontrolü
+    - Aksiyonlar: `com.google.android.apps.pixel.bundle.action.THEME_ADDED` ve `com.google.android.apps.pixel.bundle.action.THEME_REMOVED` (`0x7f1409e7` <-> `0x7f140abe` tercihleri üzerinden tema değiştirip `Lpda;->a()` çağırır; başarısızsa `"Rejected the broadcast. action:%s"` loglar).
+  - İlişkili paket adı `Lryv;->d` içinde: `com.google.android.apps.pixel.customizationbundle`.
+- **Yapılacaklar:**
+  1. **DEX & Manifest İncelemesi:** `AndroidManifest.xml` içinde `PixelBundleBroadcastReceiver` alıcısının `android:exported`, izin (`android:permission`) ve `PixelBundle` tema sağlayıcılarının (`0x7f1409e7` / `0x7f140abe`) tam davranışını incele.
+  2. **Uygulama:** Yeni `default = false` opt-in yama (`Pixel Theme Bundle`). Yalnızca `PixelBundleBroadcastReceiver->onReceive` içindeki `SDK_INT >= 36` ve `Build.MANUFACTURER == "Google"` kontrollerini güvenli biçimde kaldır (diğer `Build` kontrollerine dokunma).
+  3. `preflight.py` (sınıf + `THEME_ADDED` + `SDK_INT` / `"Google"` sabiti), `tools/gate` opt-in hatları ve `README.md` dokümantasyonu.
+- **Doğrulama & Cihaz Go/No-Go Kapısı:**
+  - `tools/gate` + `verify.py` + `patched.py`.
+  - Cihazda test yayını (`adb shell am broadcast -a com.google.android.apps.pixel.bundle.action.THEME_ADDED ...`) ve varsa `customizationbundle` ile `logcat` üzerinden `"Rejected the broadcast"` mesajının kalktığını doğrulama. (Cihazda `customizationbundle` yoksa bunun harici APK gerektirdiği README ve tabloda açıkça belirtilir.)
+
+---
+
+### Faz 4: Özel Çıkartma Sekmesi / Pixel Studio (`Custom Sticker Tab`)
+
+- **Doğrulanmış DEX Bulguları (`gboard-apk` 18.6.3):**
+  - 3 ana kapı doğrudan gözlemlendi:
+    1. `Livh;->b:Lodi;` (`enable_custom_sticker_tab`, `Lodl;->a`, varsayılan `false`) — `Liuz;->getModuleDef` okur.
+    2. `Livh;->c:Lodi;` (`custom_sticker_tab_locales`, `Lodl;->e`, varsayılan `""`) — `Liuz;->getModuleDef` içinde `Lqas` locale filtresine verilir.
+    3. `Liwz;->a(Landroid/content/Context;Lpya;Landroid/view/inputmethod/EditorInfo;Z)Lwad;` (`CustomStickerCorpusItemViewModel.getExpressionCorpusItem`) — `PackageManager.getPackageInfo("com.google.android.apps.pixel.creativeassistant", 0)` çağırıp `versionName == null` veya `"stub"` içeriyorsa `"Mythweaver is not available for custom stickers: %s"` loglar ve `Lvyn;->a` döndürür.
+  - Ayrıca: `Liuz;->getModuleDef` içinde `Lhxe` (cid `#12` — `Loqn;->o:Z`) ve `Livg;` (`com.google.android.apps.pixel.creativeassistant.ExternalStickerListActivity`) + `ImageFileDatabase` (`custom_sticker_metadata`).
+- **İki Adımlı Strateji:**
+  1. **Adım 4A (DEX Ajanı ile Derin Analiz):** Sekme açıldığında kullanıcı yerel çıkartma galerisini (`ImageFileDatabase` / `custom_sticker`) tek başına kullanabiliyor mu, yoksa buton doğrudan `ExternalStickerListActivity` başlatmaya mı gidiyor? `Lhxe(12)` (`Loqn;->o`) koşulu ne zaman `true` oluyor? Bu iki soruyu DEX'ten kesinleştir.
+  2. **Adım 4B (Opt-in Yama Uygulaması):**
+     - `enable_custom_sticker_tab = true`, `custom_sticker_tab_locales` için Faz 0 `forceStringFlags` ile desteklenen dillerin (`"-"` / `"en,..."` — DEX `Lqas` mantığına göre) yazılması + ikisinin de kilitlenmesi (`FlagLocking`).
+     - `Liwz;->a` içindeki `creativeassistant` paket/stub kontrolünün yalnızca kullanıcı yamayı seçtiğinde nasıl davranacağına karar verilmesi: eğer yerel sekme Pixel Studio APK olmadan çökmeden boş durum gösteriyorsa açılır; aksi hâlde `ExternalStickerListActivity` çağrısına `ActivityNotFoundException` koruması eklenip cihazda Pixel Studio kurulu olan/olmayan senaryo test edilir.
+- **Doğrulama & Cihaz Go/No-Go Kapısı:**
+  - `tools/gate` + opt-in driver/verify + `patched.py`.
+  - Cihazda Çıkartmalar (Stickers) panelinde sekme görünürlüğü ve dokunma sonrası çökmesizlik (`Crash reporter` + `logcat`).
+
+---
+
+### Faz 5: Smart Dictation — Speech Enhancement ve NGA SmartEdit / Assistant Voice Typing
+
+Bu grup DEX kodunda birbirinden ayrılabilen iki alt mekanizmadan oluşur; ayrı opt-in yamalar olarak ele alınacaktır:
+
+#### Hat 5A: Smart Dictation & Speech Enhancement (`Lvbx;`, `Lrhf;`, `Lsbr;`)
+- **Doğrulanmış DEX Bulguları:**
+  - `Lvbx;->e()Lsxh;` tüm uygunluk sırasını belirler (`Lsxf;` enum: `ELIGIBLE=1`, `INELIGIBLE_UNSUPPORTED_DEVICE=2`, `INELIGIBLE_UNSUPPORTED_LANGUAGE=3`, `INELIGIBLE_SETTING=4`, `INELIGIBLE_MULTILANG=5`, `INELIGIBLE_FLAG=6`, `INELIGIBLE_SRSG_OUTDATED_OR_MISSING=7`, `INELIGIBLE_AICORE_OUTDATED_OR_MISSING=8`):
+    1. `Lvbx;->f:Lwbb;` → `Lrhf;` cid `14` ve `15` (`PIXEL_2025_EXPERIENCE` ve `PIXEL_2024_EXPERIENCE` sistem özelliklerini kontrol eder; başarısızsa `INELIGIBLE_UNSUPPORTED_DEVICE`).
+    2. `Lsbr;->p` (`disable_speech_enhancement_languages`, varsayılan `["ja"]`).
+    3. `com.google.android.tts` sürümü ≥ `Lsbr;->u` (`210576393`).
+    4. `com.google.android.aicore` sürümü ≥ `Lsbr;->v` (`296390`).
+    5. Çoklu dil kontrolü: `Lsbr;->q` (`enable_speech_enhancement_for_multilang_users`, varsayılan `false`).
+    6. `Lsbr;->i` (`asr_enhancement_policy`: `0=DEFAULT`, `1=FALLBACK_ON_LOW_CONFIDENCE`, `2=ALWAYS_ENFORCED`, `99=FALLBACK_ALWAYS`).
+  - İlişkili diğer bayraklar: `Lsbr;->r` (`enable_smart_dictation_speech_enhancement_setting`), `Lsbr;->M` (`enable_s3_as_fallback_in_smart_dictation`), `Lsbr;->U` (`support_sd_on_all_imes`), `Lsbr;->R` (`enable_advanced_features_in_consolidated_sd_stack`).
+- **Uygulama Stratejisi:**
+  - DEX Ajanı ile `Lvbx;-><init>(Context, Lsxg)` içindeki `Lrhf;(ctx, 14)` / `Lrhf;(ctx, 15)` / `Luya;->bf` çağrılarını ve `Lsbr;->i` / `Lsbr;->r` / `Lsbr;->q` akışını haritala.
+  - Yalnızca `PIXEL_2024_EXPERIENCE` / `PIXEL_2025_EXPERIENCE` cihaz kontrolünü ve `Lsbr;` bayraklarını açan opt-in yama yaz; **ancak** gerçek `com.google.android.aicore` ve `com.google.android.tts` sürüm/varlık kontrollerini cihaz güvenliği için koru (veya `Lsbr;->M` S3 fallback yolunun AICore olmadan çalışıp çalışmadığını izole test et).
+
+#### Hat 5B: NGA Lab Modeless SmartEdit & Voice Commands (`Lomz;`, `Lsbr;->j`)
+- **Doğrulanmış DEX Bulguları:**
+  - `Lomz;-><clinit>()` içinde halihazırda **herkese açık Google CDN URL'leri ve SHA1 sağlamaları** gömülüdür:
+    - `nga_lab_modeless_smartedit_mobilebert_url`: `https://dl.google.com/gboard/klp/experiment/smartedit/mobilebert6.2.quantized.tflite_nocompress` (SHA1: `7093cb1f8368193c7ef762bc11e2bea5eef13274`)
+    - `nga_lab_modeless_smartedit_bert_vocab_url`: `https://dl.google.com/gboard/klp/experiment/smartedit/vocab.txt` (SHA1: `c3b4105373feaa5b0b2c332321c1e592d6f39658`)
+  - Kapalı / boş bayraklar: `Lomz;->a` (`enable_nga_lab_modeless_smartedit`, `false`), `Lomz;->b` (`enable_writing_tools_voice_commands`, `false`), `Lsbr;->j` (`enable_smart_edit_apply_for_smart_dictation`, `false`), `Lomz;->j` (`nga_lab_modeless_smartedit_regex_version`, `""`), `Lomz;->s` (`nga_lab_modeless_smartedit_model_version`, `""`), `Lomz;->J` (`smartedit_i18n_languages`).
+- **Uygulama Stratejisi:**
+  - DEX Ajanı ile `Lomz;->s` / `Lomz;->j` okuyucularının model indirmeyi ve SmartEdit tetiklemeyi nasıl başlattığını doğrula (`Lomz;->t/u/v/w` zaten gömülü olduğu için çok umut verici bir adaydır, ancak NGA / Google App el sıkışması gerekip gerekmediği netleştirilmeli).
+  - Ayrı bir opt-in yama olarak uygula ve `tools/gate` + cihazda `logcat` ile test et.
+
+---
+
+### Faz 6: Writing Tools / Proofread / Yeniden Yazma / Smart Reply v2 (En Yüksek Risk)
+
+`enable_on_device_proofread` daha önce (`v2.3.0-dev.0`) Gboard'un açılışta çökmesine neden olduğu için bu faz en sona bırakılmıştır ve **kesinlikle iki ayrı izole opt-in hat** olarak geliştirilir. Tüm cihaz testleri **`+Crash reporter (debug)`** ile yapılır.
+
+#### Hat 6A: Sunucu Tabanlı Writing Tools v2 (`WRITING_TOOLS_V2_BACKEND_TYPE_GBOARD_SERVER`)
+- **Doğrulanmış DEX Bulguları:**
+  - `Lolr;->a` (`enable_writing_tools_v2`, `Lodl;->m`): **Faz 0 DEX düzeltmesi —** `Lodl;->m(String, Z)` her zaman `defaultValue = false` sabitler ve `Z` parametresini `allowOverride` (`Lodo` vs `Lodf`) olarak geçirir; yani `Lolr;->a` gerçekte `false` varsayılanıyla gelir (`allowOverride = true`). `forceBooleanFlags` bunu `Lodl;->a` çağrısına çevirerek güvenli biçimde açar.
+  - `Lolr;->j` (`writing_tools_v2_backend_type`) **halihazırda `1`**, yani `Lomd;->b` (`WRITING_TOOLS_V2_BACKEND_TYPE_GBOARD_SERVER`).
+  - `Lolr;->X` (`writing_tools_v2_enable_prompt_download`) **halihazırda `true`**, gömülü Hades istemci kimliği (`"16961635381541860646"`), derleme kimliği (`"18191"`) ve MDD grubu (`"writing_tools_prompts"`) ile geliyor.
+  - Kapalı olan ana giriş kapıları:
+    - `Lhqr;->a` (`writing_helper`, `false`) + `Lhqr;->b` (`writing_helper_supported_language_tags`, `"en-US"`) — `LatinIme`, `Lhdz`, `Lnks` tarafından okunur.
+    - `Lrcb;->d(Context)`: `Lolr;->a && Lrcb;->a && qpn(0x7f140aa7)`.
+    - `Lpmi;` (`enable_writing_tools_v2_on_toolbar`), `Lolr;->C` (`writing_tools_v2_enable_p13n`).
+  - Kritik gözlem (`Lhhf;->b(Lpya;)Loki;` / `HybridGenAi.java`): `Lolr;->c()` dönüşü `2` (AICore), `3` (Astrea), `4` (Astrea+AICore) dışında bir değerse — yani `1` (`GBOARD_SERVER`) ise — `Lhhf;->b` bile `"Unsupported backend type: %s, fallback to AiCore"` loglayıp `Lojy;` oluşturuyor! Dolayısıyla `GBOARD_SERVER` arka ucunun gerçekte hangi sınıf/modül tarafından kullanıldığını DEX Ajanı ile çözümlemek zorunludur.
+- **Uygulama & Doğrulama:**
+  - DEX Ajanı `Lhqr;->a`, `Lhdz;->getModuleDef`, `Lnks;->getModuleDef` ve `Lomd;->b` okuyucularını izler.
+  - Opt-in yama: `writing_helper` ve v2 sunucu akışı bayraklarını açar (`enable_on_device_proofread`'e dokunmadan!), `enable_ai_core_llm` olmadan çalışabilirliğini test eder.
+  - Cihazda araç çubuğunda Yazım Araçları girişinin görünüp görünmediği ve Google sunucusunun yeniden imzalı APK'dan gelen Writing Tools v2 isteğini kabul edip etmediği test edilir (Rambler'ın S3 sunucusunda çalıştığı gibi çalışma ihtimali vardır, ancak imza/attestation reddi olursa NO-GO olarak belgelenir).
+
+#### Hat 6B: Cihaz İçi On-Device Proofread / SAPI / AICore (`Lipl;`)
+- **Doğrulanmış DEX Bulguları:**
+  - `Lipl;->a` (`enable_on_device_proofread`, `false`), `Lipl;->n` (`enable_ai_core_llm`, `false`).
+  - `Lipl;->k` (`sapi_proofreader_allowed_versions`, `""`) ve `Lipl;->l` (`sapi_rewriter_allowed_versions`, `""`) boş string olarak derleniyor; `Lipl;->c/d` ise `1` (`sapi_proofreader_version` / `sapi_rewriter_version`).
+  - Okuyucular: `Lidb;->getModuleDef`, `Lidj;->aV`, `Lpcy;->go`, `Lhhf;->b`, `Lhkt;->l`, `Liok;-><init>`.
+  - Hata sınıfı: `com.google.android.apps.aicore.service.AiCoreService` + `SAPI_AICORE_INCOMPATIBLE`.
+- **Uygulama & Doğrulama:**
+  1. **Önce çökme kök nedenini kapatma:** DEX Ajanı `Lidb;`, `Lidj;`, `Lpcy;` ve `Liok;` içinde `v2.3.0-dev.0` açılış çökmesine yol açan noktayı tam satırıyla bulur (muhtemelen boş `sapi_proofreader_allowed_versions` + AICore başlatma hatası).
+  2. `sapi_proofreader_allowed_versions` / `sapi_rewriter_allowed_versions` için `forceStringFlags` ile uyumlu sürüm değeri ve güvenli try/catch koruması eklenip cihazda `Crash reporter (debug)` ile açılış testi yapılır.
+  3. **Sert Dış Duvar Kuralı:** Gboard açılıp `AiCoreService` IPC isteği gönderdiğinde Android AICore servisi yeniden imzalı Gboard'u paket adı/imza (`callingPackage` / `Uid`) nedeniyle reddederse (`AI_CORE_UNAVAILABLE` / `INELIGIBLE_AICORE_OUTDATED_OR_MISSING` / SecurityException), bu donanım+sistem imzası sınırıdır; Hat 6B temiz şekilde **NO-GO (AICore dış imza sınırı)** olarak kapatılır, Hat 6A etkilenmez.
+
+---
+
+### Faz 7: Konsolidasyon, Gate Genişletme, Dokümantasyon ve Pre-Release Yayını
+
+- **Amaç:** Tüm fazlardan geçen çalışan yamaları son hâline getirmek, çalışmayan/dış engelli olanları kaynak kodda ölü kod bırakmadan belgelendirip kapatmak ve kullanıcı için temiz bir pre-release yayınlamak.
+- **Yapılacaklar:**
+  1. Her fazdaki cihaz Go/No-Go sonuçlarına göre yalnızca gerçek cihazda sorunsuz çalışan opt-in yamaları dalda tut; dış engelli deneyleri temizle.
+  2. Başarılı ve başarısız tüm Grup B bulgularını (neden çalıştı / hangi dış APK veya imza sınırına takıldı) `docs/phenotype-flags.md` içine kalıcı referans olarak işle.
+  3. Kalan her opt-in yama için `tools/gate` içindeki `driver`, `verify`, `--differs-from` hatlarının ve `README.md` başlıklarının eksiksiz olduğunu doğrula.
+  4. CI'dan güncel `.mpp` indirip (`gh run download --repo ahmetxa/Flexboard --name patches-bundle`) yerel `FLEXBOARD_BUNDLE=... tools/gate` koşusunu **0 SKIP** ile geçir.
+  5. Kullanıcı onayıyla `tools/bump` ile yeni `-dev.N` sürümünü kes ve pre-release yayınla.
+
+---
+
+## Standart Devir Teslim Promptu Şablonu (Faz Sonu)
+
+Her fazı tamamlayan koordinatör, sohbeti bitirmeden önce `docs/group-b-unlock-plan.md` içindeki **Faz Durum Tablosu**'nu günceller, değişikliğini commit eder ve aşağıdaki şablonu gerçek verilerle doldurup kullanıcıya sunar:
+
+```markdown
+Yeni bir sohbet penceresinde aşağıdaki promptu kullanarak sonraki faza geçebilirsin:
+
+> Flexboard reposunda Grup B özelliklerini açma çalışmasına devam ediyoruz.
+> Önce `AGENTS.md` ve `docs/group-b-unlock-plan.md` dosyalarını oku (özellikle Faz Durum Tablosu'nu kontrol et).
+>
+> **Önceki faz özeti (Faz X):**
+> - Durum / Karar: <TAMAMLANDI / KISMİ / NO-GO>
+> - Dal / Commit SHA: `dev` @ `<commit_sha>`
+> - Yapılan değişiklikler ve yeni ortak yardımcılar: <dosya/sembol listesi>
+> - Cihaz & Logcat bulguları: <cihaz durumu, ADB çıktısı, go/no-go nedeni>
+>
+> **Şimdiki hedef (Faz Y — <Faz Adı>):**
+> `docs/group-b-unlock-plan.md` içindeki Faz Y kapsamını hibrit mimariyle (faz içi salt-okunur DEX Araştırma Ajanı + Uygulama + Doğrulama Ajanı; sen koordinatör/denetçi olarak) yürüt.
+> Yeni yamayı `default = false` + `lockPhenotypeFlags` + `preflight.py` + `tools/gate` opt-in hatları + `README.md` bölümüyle hazırla; statik kapıyı geçtikten sonra cihaz testine geçelim ve faz sonunda Devir Teslim Promptu üret.
+```
+
+---
+
+## Faz 0 Başlangıç Promptu (Hemen Kullanılabilir)
+
+Bu planı onayladıktan sonra **yeni bir temiz sohbet penceresi** açıp doğrudan aşağıdaki metni yapıştırarak **Faz 0**'ı başlatabilirsin:
+
+```markdown
+Flexboard reposunda Grup B özelliklerini açma planının **Faz 0** aşamasına başlıyoruz.
+
+Önce `AGENTS.md` ve `docs/group-b-unlock-plan.md` dosyalarını oku.
+Koordinatör ve denetçi rolünde kalarak alt-ajanları görevlendir ve Faz 0'ı uygula:
+
+1. **DEX & Kod Araştırma Ajanı:** `PhenotypeFlags.kt`, `FlagLocking.kt`, `RamblerPatch.kt`, `HapticPrimitivesPatch.kt` ve `patches-check/` yapısını inceleyip `Lodl;->a`, `Lodl;->m`, `Lodl;->c` ve `Lodl;->e` fabrikaları için geriye dönük uyumlu sözleşmeyi çıkar.
+2. **Uygulama Ajanı:** `PhenotypeFlags.kt` içinde `forceBooleanFlags` (`Lodl;->a`/`m`, `true`/`false`), `forceLongFlags` (`Lodl;->c`) ve `forceStringFlags` (`Lodl;->e`) yardımcılarını (ortak yazmaç izolasyonu ve `lockPhenotypeFlags` entegrasyonuyla) ekle; `patches-check/` birim testlerini yaz (mevcut çalışan yamalara dokunmadan).
+3. **Cihaz Prob Ajanı / Kontrolü:** Bağlı telefondaki Android SDK, `com.google.android.aicore`, `com.google.android.tts`, `com.google.android.as`, `com.google.android.apps.pixel.creativeassistant`, `com.google.android.apps.pixel.customizationbundle` ve `PIXEL_2024_EXPERIENCE` / `PIXEL_2025_EXPERIENCE` durumunu salt okunur ADB sorgusuyla raporla.
+4. **Doğrulama:** `tools/gate` koş (ve push sonrası CI `.mpp` ile `:driver:run` / `verify.py` doğrula), `docs/group-b-unlock-plan.md` içindeki Faz Durum Tablosu'nu güncelle, commit at ve **Faz 1 Devir Teslim Promptu**nu üret.
+```
