@@ -10,7 +10,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 
 /**
- * Flipping the compiled-in default of Gboard's boolean Phenotype flags.
+ * Flipping or overriding the compiled-in default of Gboard's Phenotype flags.
  *
  * ## Why any of this is necessary
  *
@@ -31,14 +31,23 @@ import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
  * invoke-static  {v0, v1}, Lodl;->a(Ljava/lang/String;Z)Lodi;
  * ```
  *
+ * Some boolean flags use `Lodl;->m(Ljava/lang/String;Z)Lodi;`, which always hardcodes default
+ * `false` inside `Lodl;->m` and passes its boolean parameter as `allowOverride` (`Lodo` vs
+ * `Lodf`). Long flags use `Lodl;->c(Ljava/lang/String;J)Lodi;` and string flags use
+ * `Lodl;->e(Ljava/lang/String;Ljava/lang/String;)Lodi;`.
+ *
  * The name is a string, so R8 cannot move it, and it is the only durable anchor here. But the
- * boolean register is *reused* down the whole method — six flags in `Lika;` all pass `v1` — so
- * "find a zero near the name" is not enough. A flag may inherit a constant written before its
- * name, or a later flag may reuse the constant this flag writes. [forceFlagsOn] checks both
- * directions; a shared value is refused unless explicitly listed in `isolating`, which inserts
- * an override scoped to that one flag's factory call.
+ * default register is *reused* down the whole method — six flags in `Lika;` all pass `v1`, and
+ * long/string `<clinit>`s hoist constants across sibling flags as well — so "find a constant near
+ * the name" is not enough. A flag may inherit a constant written before its name, or a later flag
+ * may reuse the constant this flag writes. The helpers check both directions; a shared value is
+ * refused unless explicitly listed in `isolating`, which inserts an override scoped to that one
+ * flag's factory call.
  */
 private const val BOOLEAN_FLAG_FACTORY = "Lodl;->a(Ljava/lang/String;Z)Lodi;"
+private const val BOOLEAN_FLAG_RELEASE_OFF_FACTORY = "Lodl;->m(Ljava/lang/String;Z)Lodi;"
+private const val LONG_FLAG_FACTORY = "Lodl;->c(Ljava/lang/String;J)Lodi;"
+private const val STRING_FLAG_FACTORY = "Lodl;->e(Ljava/lang/String;Ljava/lang/String;)Lodi;"
 
 /** How far after the name the factory call may sit before this stops looking like the triple. */
 private const val FACTORY_WINDOW = 5
@@ -59,15 +68,91 @@ internal fun BytecodePatchContext.forceFlagsOn(
     vararg names: String,
     isolating: Set<String> = emptySet(),
 ) {
-    require(isolating.all { it in names }) {
-        "isolating names a flag that is not being forced on: ${(isolating - names.toSet()).sorted()}"
+    forceBooleanFlags(names.associateWith { true }, isolating = isolating)
+}
+
+/**
+ * Forces the named boolean Phenotype [flags] to their requested boolean values (`true` or `false`),
+ * supporting both `Lodl;->a(Ljava/lang/String;Z)Lodi;` and `Lodl;->m(Ljava/lang/String;Z)Lodi;`,
+ * and registers all touched flags in [lockPhenotypeFlags].
+ */
+internal fun BytecodePatchContext.forceBooleanFlags(
+    flags: Map<String, Boolean>,
+    isolating: Set<String> = emptySet(),
+) {
+    checkMethodExists(BOOLEAN_FLAG_FACTORY, "the Phenotype boolean flag factory")
+    checkMethodExists(BOOLEAN_FLAG_RELEASE_OFF_FACTORY, "the Phenotype release-off boolean flag factory")
+    forceTypedFlags(
+        flags = flags,
+        isolating = isolating,
+        typeLabel = "boolean",
+        expectedFactoryDescription = "$BOOLEAN_FLAG_FACTORY or $BOOLEAN_FLAG_RELEASE_OFF_FACTORY",
+        findCallIndex = ::booleanFlagCallIndex,
+    ) { name, nameIndex, body, target, isIsolating ->
+        rewriteBooleanFlagDefault(name, nameIndex, body, target, isIsolating)
     }
-    val wanted = names.toSet()
+}
+
+/**
+ * Forces the named `long` Phenotype [flags] (`Lodl;->c(Ljava/lang/String;J)Lodi;`) to their
+ * requested values, with shared-register detection / [isolating] overrides and [lockPhenotypeFlags]
+ * registration.
+ */
+internal fun BytecodePatchContext.forceLongFlags(
+    flags: Map<String, Long>,
+    isolating: Set<String> = emptySet(),
+) {
+    checkMethodExists(LONG_FLAG_FACTORY, "the Phenotype long flag factory")
+    forceTypedFlags(
+        flags = flags,
+        isolating = isolating,
+        typeLabel = "long",
+        expectedFactoryDescription = LONG_FLAG_FACTORY,
+        findCallIndex = ::longFlagCallIndex,
+    ) { name, nameIndex, body, target, isIsolating ->
+        rewriteLongFlagDefault(name, nameIndex, body, target, isIsolating)
+    }
+}
+
+/**
+ * Forces the named `String` Phenotype [flags] (`Lodl;->e(Ljava/lang/String;Ljava/lang/String;)Lodi;`)
+ * to their requested values, with shared-register detection / [isolating] overrides and
+ * [lockPhenotypeFlags] registration.
+ */
+internal fun BytecodePatchContext.forceStringFlags(
+    flags: Map<String, String>,
+    isolating: Set<String> = emptySet(),
+) {
+    checkMethodExists(STRING_FLAG_FACTORY, "the Phenotype string flag factory")
+    forceTypedFlags(
+        flags = flags,
+        isolating = isolating,
+        typeLabel = "string",
+        expectedFactoryDescription = STRING_FLAG_FACTORY,
+        findCallIndex = ::stringFlagCallIndex,
+    ) { name, nameIndex, body, target, isIsolating ->
+        rewriteStringFlagDefault(name, nameIndex, body, target, isIsolating)
+    }
+}
+
+private fun <T> BytecodePatchContext.forceTypedFlags(
+    flags: Map<String, T>,
+    isolating: Set<String>,
+    typeLabel: String,
+    expectedFactoryDescription: String,
+    findCallIndex: (List<Instruction>, Int) -> Int?,
+    rewrite: MutableMethod.(String, Int, List<Instruction>, T, Boolean) -> Unit,
+) {
+    require(isolating.all { it in flags }) {
+        "isolating names a flag that is not being forced: ${(isolating - flags.keys).sorted()}"
+    }
+    if (flags.isEmpty()) return
+
+    val wanted = flags.keys
 
     // One pass over every class: the flags are spread across unrelated <clinit>s, and resolving
-    // each by its own fingerprint would mean hardcoding five obfuscated class letters that move
-    // on every Gboard build. The name string is the only durable anchor, so the class is found
-    // by carrying it rather than by being named.
+    // each by its own fingerprint would mean hardcoding obfuscated class letters that move on every
+    // Gboard build. The name string is the only durable anchor.
     val holders = methodsMatching { method ->
         method.name == "<clinit>" &&
             method.implementation?.instructions?.any { it.stringOrNull() in wanted } == true
@@ -76,9 +161,6 @@ internal fun BytecodePatchContext.forceFlagsOn(
     val flipped = mutableSetOf<String>()
     val mentioned = mutableSetOf<String>()
     val elsewhere = mutableMapOf<String, MutableList<String>>()
-    // Without this, a moved factory makes every flag fail with "it is no longer a boolean flag",
-    // which sends the reader to the flags instead of to the one descriptor that actually moved.
-    checkMethodExists(BOOLEAN_FLAG_FACTORY, "the Phenotype boolean flag factory")
 
     for (holder in holders) {
         val body = holder.implementation?.instructions?.toList() ?: continue
@@ -86,36 +168,28 @@ internal fun BytecodePatchContext.forceFlagsOn(
         val mutable = mutableClassDefBy(holder.definingClass).methods
             .single { it.toDescriptor() == descriptor }
 
-        // Descending, so an earlier flip cannot shift the index of a later one in the same method.
+        // Descending, so an earlier rewrite cannot shift the index of a later one in the same method.
         val sites = body.withIndex()
             .filter { (_, instruction) -> instruction.stringOrNull() in wanted }
             .sortedByDescending { it.index }
         for ((nameIndex, instruction) in sites) {
             val name = instruction.stringOrNull()!!
-            // Only where the name actually declares a boolean flag. Elsewhere it is another
-            // project's extension, or our own, mentioning the same string -- see
-            // [booleanFlagCallIndex]. Recorded either way so the diagnostics below can tell
-            // "nobody declares this" apart from "it is declared but no longer a boolean".
             mentioned += name
-            if (booleanFlagCallIndex(body, nameIndex) == null) {
+            if (findCallIndex(body, nameIndex) == null) {
                 elsewhere.getOrPut(name) { mutableListOf() } += descriptor
                 continue
             }
-            mutable.flipFlagDefault(name, nameIndex, body, name in isolating)
+            mutable.rewrite(name, nameIndex, body, flags.getValue(name), name in isolating)
             flipped += name
         }
     }
 
-    // Three outcomes, and they used to be two. A flag mentioned only in places that never call the
-    // factory is not missing -- it is present and has stopped being a boolean, which is the case the
-    // old message described and the old control flow could not reach without also failing on
-    // unrelated classes.
-    val notBoolean = (mentioned - flipped).filter { it in elsewhere }
-    check(notBoolean.isEmpty()) {
-        notBoolean.sorted().joinToString("; ") { name ->
+    val wrongType = (mentioned - flipped).filter { it in elsewhere }
+    check(wrongType.isEmpty()) {
+        wrongType.sorted().joinToString("; ") { name ->
             "\"$name\" is named in ${elsewhere[name]?.sorted()} but none of those is followed by " +
-                "$BOOLEAN_FLAG_FACTORY within $FACTORY_WINDOW instructions"
-        } + " — the flag exists and is no longer a boolean, and writing one into it would corrupt it"
+                "$expectedFactoryDescription within $FACTORY_WINDOW instructions"
+        } + " — the flag exists and is no longer a $typeLabel, and writing one into it would corrupt it"
     }
 
     val missing = wanted - flipped
@@ -124,23 +198,12 @@ internal fun BytecodePatchContext.forceFlagsOn(
             "Gboard has renamed or dropped them; silently enabling only a subset is not success."
     }
 
-    lockPhenotypeFlags(*names)
+    lockPhenotypeFlags(*wanted.toTypedArray())
 }
 
 /**
- * Index of the boolean-flag factory call this flag name feeds, or `null` when it feeds none.
- *
- * Separated out and made pure because it is doing two jobs that used to be one. A site where the
- * name is followed by the factory is a flag *declaration*; a site where it is not is simply some
- * other code that mentions the same string, and the difference decides whether the emission belongs
- * there at all.
- *
- * Conflating them broke a real install. Morphe merges every selected bundle's extension into the dex
- * before patches run, so a scan over "every `<clinit>` mentioning this flag name" sees other
- * projects' classes as well as Gboard's. A user running Flexboard 2.4.1 alongside two other Gboard
- * bundles hit `Ldev/jason/gboardpatches/extension/rambler/GboardRambler1803StockPolicy;-><clinit>`,
- * which names `enable_rambler_toolbar_at_cursor_position` for its own reasons and never calls the
- * factory — and the whole patch run failed on a class that was none of our business.
+ * Index of the boolean-flag factory call (`Lodl;->a` or `Lodl;->m`) this flag name feeds, or
+ * `null` when it feeds none.
  */
 internal fun booleanFlagCallIndex(body: List<Instruction>, nameIndex: Int): Int? {
     val nameRegister = (body.getOrNull(nameIndex) as? OneRegisterInstruction)?.registerA
@@ -148,73 +211,206 @@ internal fun booleanFlagCallIndex(body: List<Instruction>, nameIndex: Int): Int?
     for (index in nameIndex + 1 until minOf(nameIndex + 1 + FACTORY_WINDOW, body.size)) {
         // A subsequent name starts another declaration; never borrow that flag's boolean call.
         if (body[index].stringOrNull() != null) return null
-        if (body[index].callsMethod(BOOLEAN_FLAG_FACTORY) &&
-            body[index].invokeRegisterAt(0) == nameRegister) return index
+        val insn = body[index]
+        if ((insn.callsMethod(BOOLEAN_FLAG_FACTORY) || insn.callsMethod(BOOLEAN_FLAG_RELEASE_OFF_FACTORY)) &&
+            insn.invokeRegisterCount() == 2 &&
+            insn.invokeRegisterAt(0) == nameRegister
+        ) {
+            return index
+        }
     }
     return null
 }
 
-private fun MutableMethod.flipFlagDefault(
-    name: String,
-    nameIndex: Int,
+/**
+ * Index of the long-flag factory call (`Lodl;->c`) this flag name feeds, or `null` when it
+ * feeds none.
+ */
+internal fun longFlagCallIndex(body: List<Instruction>, nameIndex: Int): Int? {
+    val nameRegister = (body.getOrNull(nameIndex) as? OneRegisterInstruction)?.registerA
+        ?: return null
+    for (index in nameIndex + 1 until minOf(nameIndex + 1 + FACTORY_WINDOW, body.size)) {
+        if (body[index].stringOrNull() != null) return null
+        val insn = body[index]
+        if (insn.callsMethod(LONG_FLAG_FACTORY) &&
+            insn.invokeRegisterCount() == 3 &&
+            insn.invokeRegisterAt(0) == nameRegister &&
+            insn.invokeRegisterAt(2) == insn.invokeRegisterAt(1) + 1
+        ) {
+            return index
+        }
+    }
+    return null
+}
+
+/**
+ * Index of the string-flag factory call (`Lodl;->e`) this flag name feeds, or `null` when it
+ * feeds none. Unlike boolean/long declarations, the flag's own default `const-string` may sit
+ * between [nameIndex] and the factory call, so scanning stops on [nameRegister] overwrite or
+ * another `Lodl;->` factory call rather than on every string literal.
+ */
+internal fun stringFlagCallIndex(body: List<Instruction>, nameIndex: Int): Int? {
+    val nameRegister = (body.getOrNull(nameIndex) as? OneRegisterInstruction)?.registerA
+        ?: return null
+    for (index in nameIndex + 1 until minOf(nameIndex + 1 + FACTORY_WINDOW, body.size)) {
+        val insn = body[index]
+        if (insn.callsMethod(STRING_FLAG_FACTORY) &&
+            insn.invokeRegisterCount() == 2 &&
+            insn.invokeRegisterAt(0) == nameRegister
+        ) {
+            return index
+        }
+        if (nameRegister in insn.destinationRegistersOrEmpty()) return null
+        if (insn.methodDescriptorOrNull()?.startsWith("Lodl;->") == true) return null
+    }
+    return null
+}
+
+/** Escapes [value] for embedding inside a smali `const-string vN, "..."` instruction. */
+internal fun escapeSmaliString(value: String): String = buildString(value.length) {
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            '\b' -> append("\\b")
+            '\u000C' -> append("\\f")
+            else -> if (ch.code < 0x20 || ch.code == 0x7F) {
+                append("\\u%04x".format(ch.code))
+            } else {
+                append(ch)
+            }
+        }
+    }
+}
+
+private fun Instruction.isBranchOrSwitch(): Boolean {
+    val name = opcodeName()
+    return name.startsWith("GOTO") || name.startsWith("IF_") || name.endsWith("SWITCH")
+}
+
+private fun findDefaultConstIndex(
     body: List<Instruction>,
-    isolating: Boolean,
-) {
-    val callIndex = booleanFlagCallIndex(body, nameIndex)
-        ?: error(
-            "\"$name\" in ${toDescriptor()} is not followed by $BOOLEAN_FLAG_FACTORY within " +
-                "$FACTORY_WINDOW instructions — it is no longer a boolean flag, and whatever it " +
-                "is now would be corrupted by writing a boolean into it"
-        )
-
-    // Second argument of the call: the default. The first is the name.
-    val booleanRegister = body[callIndex].invokeRegisterAt(1)
-
-    // Which constant feeds this call. Preferring the flag's own window keeps the common case
-    // exact; falling back to an earlier write is what makes a hoisted default resolvable at all.
+    nameIndex: Int,
+    callIndex: Int,
+    targetRegisters: Set<Int>,
+    name: String,
+    descriptor: String,
+): Pair<Int?, Int> {
     val ownIndex = (nameIndex + 1 until callIndex).lastOrNull { index ->
-        booleanRegister in body[index].destinationRegistersOrEmpty()
+        body[index].destinationRegistersOrEmpty().any { it in targetRegisters }
     }
     val constIndex = ownIndex
         ?: (0 until nameIndex).lastOrNull { index ->
-            booleanRegister in body[index].destinationRegistersOrEmpty()
+            body[index].destinationRegistersOrEmpty().any { it in targetRegisters }
         }
         ?: error(
-            "\"$name\" in ${toDescriptor()} reads v$booleanRegister as its default but nothing in " +
-                "this <clinit> ever writes that register — the call no longer has the shape this " +
-                "patch understands"
+            "\"$name\" in $descriptor reads ${targetRegisters.sorted().joinToString { "v$it" }} as " +
+                "its default but nothing in this <clinit> ever writes it — the call no longer has " +
+                "the shape this patch understands",
         )
+    return ownIndex to constIndex
+}
 
+private fun firstForwardReader(
+    body: List<Instruction>,
+    callIndex: Int,
+    registers: Set<Int>,
+): Int? {
+    val nextWrite = (callIndex + 1 until body.size).firstOrNull { index ->
+        body[index].destinationRegistersOrEmpty().any { it in registers }
+    } ?: body.size
+    return (callIndex + 1 until nextWrite).firstOrNull { index ->
+        body[index].registersRead().any { it in registers }
+    }
+}
+
+private fun restoreIndexAfterCall(body: List<Instruction>, callIndex: Int): Int {
+    val movesResult = body.getOrNull(callIndex + 1)?.opcodeName()?.startsWith("MOVE_RESULT") == true
+    return callIndex + if (movesResult) 2 else 1
+}
+
+private fun assertNoControlFlow(body: List<Instruction>, name: String, descriptor: String) {
+    check(body.none { it.isBranchOrSwitch() }) {
+        "\"$name\" holder $descriptor has control flow; constant sharing needs a CFG check"
+    }
+}
+
+internal fun MutableMethod.rewriteBooleanFlagDefault(
+    name: String,
+    nameIndex: Int,
+    body: List<Instruction>,
+    target: Boolean,
+    isolating: Boolean,
+) {
+    val descriptor = toDescriptor()
+    assertNoControlFlow(body, name, descriptor)
+
+    val callIndex = booleanFlagCallIndex(body, nameIndex)
+        ?: error(
+            "\"$name\" in $descriptor is not followed by $BOOLEAN_FLAG_FACTORY or " +
+                "$BOOLEAN_FLAG_RELEASE_OFF_FACTORY within $FACTORY_WINDOW instructions — it is no " +
+                "longer a boolean flag, and whatever it is now would be corrupted by writing a boolean into it",
+        )
+    val callInsn = body[callIndex]
+    val nameRegister = callInsn.invokeRegisterAt(0)
+    val booleanRegister = callInsn.invokeRegisterAt(1)
+    check(booleanRegister != nameRegister) {
+        "\"$name\" in $descriptor shares v$booleanRegister between flag name and boolean default"
+    }
+    check(booleanRegister in 0..255) {
+        "\"$name\" in $descriptor uses v$booleanRegister outside 8-bit const range"
+    }
+
+    val (ownIndex, constIndex) = findDefaultConstIndex(
+        body, nameIndex, callIndex, setOf(booleanRegister), name, descriptor,
+    )
     val literal = when (val instruction = body[constIndex]) {
         // Order matters: NarrowLiteralInstruction extends WideLiteralInstruction, so the wide arm
-        // matches both. A const-wide reaching here would be replaced by a narrow const/4 and orphan
+        // matches both. A const-wide reaching here would be replaced by a narrow const and orphan
         // its high half, so refuse it by name rather than by interface.
         is WideLiteralInstruction -> {
-            check(instruction.opcodeName().startsWith("CONST") &&
-                  !instruction.opcodeName().startsWith("CONST_WIDE")) {
-                "\"$name\"'s default in ${toDescriptor()} is a ${instruction.opcodeName()} — a " +
+            check(
+                instruction.opcodeName().startsWith("CONST") &&
+                    !instruction.opcodeName().startsWith("CONST_WIDE"),
+            ) {
+                "\"$name\"'s default in $descriptor is a ${instruction.opcodeName()} — a " +
                     "non-boolean write; this patch cannot replace it with a boolean literal"
             }
             instruction.wideLiteral
         }
-        else -> error("\"$name\"'s default in ${toDescriptor()} is not a literal")
+        else -> error("\"$name\"'s default in $descriptor is not a literal")
     }
-    check(literal == 0L) {
-        "\"$name\" already defaults to $literal in ${toDescriptor()}, not 0 — Gboard ships it on, " +
-            "so this patch would be claiming credit for nothing and hiding a real change"
+    check(literal == 0L || literal == 1L) {
+        "\"$name\" in $descriptor has non-boolean literal $literal"
     }
 
-    // **Both directions.** The window above proves the constant was not inherited from an earlier
-    // flag. It says nothing about who inherits it next, and that was the whole bug: in Ljpf; one
-    // `const/4 v1, #0` is written once and read by four flag calls, so rewriting it in place turned
-    // on three flags nobody asked for — one of them fronting the LLM machinery that has already
-    // stopped Gboard starting once.
-    val nextWrite = (callIndex + 1 until body.size)
-        .firstOrNull { booleanRegister in body[it].destinationRegistersOrEmpty() }
-        ?: body.size
-    val laterReader = (callIndex + 1 until nextWrite)
-        .firstOrNull { booleanRegister in body[it].registersRead() }
+    val isReleaseOffFactory = callInsn.callsMethod(BOOLEAN_FLAG_RELEASE_OFF_FACTORY)
+    if (isReleaseOffFactory) {
+        check(target) {
+            "\"$name\" in $descriptor uses $BOOLEAN_FLAG_RELEASE_OFF_FACTORY which already " +
+                "defaults to false — forcing false would claim credit for nothing"
+        }
+        if (literal == 1L) {
+            check(!isolating) {
+                "\"$name\" in $descriptor already passes 0x1 to $BOOLEAN_FLAG_RELEASE_OFF_FACTORY " +
+                    "so rewriting the factory call does not modify v$booleanRegister; drop it from isolating"
+            }
+            replaceBooleanReleaseOffCall(callIndex, callInsn, nameRegister, booleanRegister)
+            return
+        }
+    } else {
+        val targetLiteral = if (target) 1L else 0L
+        check(literal != targetLiteral) {
+            "\"$name\" already defaults to $literal in $descriptor, not ${1L - targetLiteral} — " +
+                "this patch would be claiming credit for nothing and hiding a real change"
+        }
+    }
 
+    val targetLiteral = if (target) 1L else 0L
+    val laterReader = firstForwardReader(body, callIndex, setOf(booleanRegister))
     if (ownIndex == null || laterReader != null) {
         check(isolating) {
             val why = if (ownIndex == null) {
@@ -223,45 +419,239 @@ private fun MutableMethod.flipFlagDefault(
                 "shares its default with ${body[laterReader!!].stringOrNull()?.let { "\"$it\"" } ?: "a later read"} " +
                     "at index $laterReader, which reads v$booleanRegister before anything rewrites it"
             }
-            "\"$name\" in ${toDescriptor()} $why — the constant is shared with other flags in this " +
-                "<clinit>, and rewriting it would enable them too. Pass it in " +
-                "forceFlagsOn(isolating = ...) to give it a constant of its own instead."
+            "\"$name\" in $descriptor $why — the constant is shared with other flags in this " +
+                "<clinit>, and rewriting it would affect them too. Pass it in isolating = ... to " +
+                "give it a constant of its own instead."
         }
-        isolateAndFlip(callIndex, booleanRegister, body, restore = laterReader != null)
+        if (isReleaseOffFactory) {
+            replaceBooleanReleaseOffCall(callIndex, callInsn, nameRegister, booleanRegister)
+        }
+        val restoreIndex = restoreIndexAfterCall(body, callIndex)
+        if (laterReader != null) {
+            emitBooleanConst(restoreIndex, booleanRegister, literal, replace = false)
+        }
+        emitBooleanConst(callIndex, booleanRegister, targetLiteral, replace = false)
         return
     }
 
     check(!isolating) {
-        "\"$name\" in ${toDescriptor()} loads its own default and nothing later reads it, so it no " +
-            "longer needs the isolating emission — drop it from forceFlagsOn(isolating = ...) " +
-            "rather than leave a claim about Gboard's bytecode that stopped being true."
+        "\"$name\" in $descriptor loads its own default and nothing later reads it, so it no " +
+            "longer needs the isolating emission — drop it from isolating = ... rather than " +
+            "leave a claim about Gboard's bytecode that stopped being true."
     }
-    replaceInstruction(constIndex, "const/4 v$booleanRegister, 0x1")
+    if (isReleaseOffFactory) {
+        replaceBooleanReleaseOffCall(callIndex, callInsn, nameRegister, booleanRegister)
+    }
+    emitBooleanConst(constIndex, booleanRegister, targetLiteral, replace = true)
 }
 
-/**
- * The emission for a flag whose default is hoisted and shared. Rather than rewrite the shared
- * constant — which would flip every flag reading that register — this writes a one instruction
- * override immediately before the flag's own call and restores the register straight after, so the
- * change is scoped to a single call and the siblings never see it.
- */
-private fun MutableMethod.isolateAndFlip(
+private fun MutableMethod.replaceBooleanReleaseOffCall(
     callIndex: Int,
+    callInsn: Instruction,
+    nameRegister: Int,
     booleanRegister: Int,
-    body: List<Instruction>,
-    restore: Boolean,
 ) {
-    // The constant itself is left alone; the caller has already proved it is a zero.
-    // A move-result must stay welded to its invoke, so the restore goes after it, not before.
-    val movesResult = body.getOrNull(callIndex + 1)?.opcodeName()?.startsWith("MOVE_RESULT") == true
-    val restoreIndex = callIndex + if (movesResult) 2 else 1
-    // Higher index first: inserting the override at callIndex would otherwise shift the restore.
-    // If nothing later reads this register, restoring is redundant and can even overwrite the
-    // just-produced flag object when MOVE_RESULT_OBJECT reuses the boolean argument register.
-    if (restore) {
-        addInstruction(restoreIndex, "const/4 v$booleanRegister, 0x0")
+    if (callInsn.opcodeName().endsWith("_RANGE")) {
+        check(booleanRegister == nameRegister + 1) {
+            "Range invoke at $callIndex has non-consecutive registers v$nameRegister, v$booleanRegister"
+        }
+        replaceInstruction(
+            callIndex,
+            "invoke-static/range { v$nameRegister .. v$booleanRegister }, $BOOLEAN_FLAG_FACTORY",
+        )
+    } else {
+        check(nameRegister < PACKED_INVOKE_REGISTER_LIMIT && booleanRegister < PACKED_INVOKE_REGISTER_LIMIT) {
+            "Packed invoke at $callIndex uses register >= 16 (v$nameRegister, v$booleanRegister)"
+        }
+        replaceInstruction(
+            callIndex,
+            "invoke-static { v$nameRegister, v$booleanRegister }, $BOOLEAN_FLAG_FACTORY",
+        )
     }
-    addInstruction(callIndex, "const/4 v$booleanRegister, 0x1")
+}
+
+private fun MutableMethod.emitBooleanConst(
+    index: Int,
+    register: Int,
+    literal: Long,
+    replace: Boolean,
+) {
+    val hex = literal.toString(16)
+    if (register < PACKED_INVOKE_REGISTER_LIMIT) {
+        if (replace) replaceInstruction(index, "const/4 v$register, 0x$hex")
+        else addInstruction(index, "const/4 v$register, 0x$hex")
+    } else {
+        if (replace) replaceInstruction(index, "const/16 v$register, 0x$hex")
+        else addInstruction(index, "const/16 v$register, 0x$hex")
+    }
+}
+
+internal fun MutableMethod.rewriteLongFlagDefault(
+    name: String,
+    nameIndex: Int,
+    body: List<Instruction>,
+    target: Long,
+    isolating: Boolean,
+) {
+    val descriptor = toDescriptor()
+    assertNoControlFlow(body, name, descriptor)
+
+    val callIndex = longFlagCallIndex(body, nameIndex)
+        ?: error(
+            "\"$name\" in $descriptor is not followed by $LONG_FLAG_FACTORY within " +
+                "$FACTORY_WINDOW instructions — it is no longer a long flag",
+        )
+    val callInsn = body[callIndex]
+    val nameRegister = callInsn.invokeRegisterAt(0)
+    val lowReg = callInsn.invokeRegisterAt(1)
+    val highReg = callInsn.invokeRegisterAt(2)
+    check(nameRegister != lowReg && nameRegister != highReg) {
+        "\"$name\" in $descriptor shares v$nameRegister with long pair v$lowReg/v$highReg"
+    }
+    check(lowReg in 0..255) {
+        "\"$name\" in $descriptor uses v$lowReg outside 8-bit const-wide range"
+    }
+
+    val pairRegs = setOf(lowReg, highReg)
+    val (ownIndex, constIndex) = findDefaultConstIndex(
+        body, nameIndex, callIndex, pairRegs, name, descriptor,
+    )
+    val constInsn = body[constIndex]
+    check(constInsn is WideLiteralInstruction && constInsn.opcodeName().startsWith("CONST_WIDE")) {
+        "\"$name\"'s default in $descriptor is a ${constInsn.opcodeName()}, expected CONST_WIDE*"
+    }
+    check((constInsn as OneRegisterInstruction).registerA == lowReg) {
+        "\"$name\"'s default in $descriptor writes v${constInsn.registerA} instead of v$lowReg"
+    }
+    val literal = constInsn.wideLiteral
+    check(literal != target) {
+        "\"$name\" already defaults to $literal in $descriptor — forcing $target would be a no-op"
+    }
+
+    val laterReader = firstForwardReader(body, callIndex, pairRegs)
+    if (ownIndex == null || laterReader != null) {
+        check(isolating) {
+            val why = if (ownIndex == null) {
+                "takes its long default from registers loaded before the flag's own name"
+            } else {
+                "shares its long default with index $laterReader, which reads v$lowReg/v$highReg before anything rewrites them"
+            }
+            "\"$name\" in $descriptor $why — pass it in isolating = ... to give it a constant of its own instead."
+        }
+        val restoreIndex = restoreIndexAfterCall(body, callIndex)
+        if (laterReader != null) {
+            emitWideConst(restoreIndex, lowReg, literal, replace = false)
+        }
+        emitWideConst(callIndex, lowReg, target, replace = false)
+        return
+    }
+
+    check(!isolating) {
+        "\"$name\" in $descriptor loads its own long default and nothing later reads it, so drop " +
+            "it from isolating = ..."
+    }
+    emitWideConst(constIndex, lowReg, target, replace = true)
+}
+
+private fun formatIntSmaliHex(value: Long): String =
+    if (value < 0L) "-0x${(-value).toString(16)}" else "0x${value.toString(16)}"
+
+private fun formatWideSmaliLiteral(value: Long): String = when {
+    value == Long.MIN_VALUE -> "-0x8000000000000000L"
+    value < 0L -> "-0x${(-value).toString(16)}L"
+    else -> "0x${value.toString(16)}L"
+}
+
+private fun MutableMethod.emitWideConst(
+    index: Int,
+    register: Int,
+    value: Long,
+    replace: Boolean,
+) {
+    when {
+        value in Short.MIN_VALUE.toLong()..Short.MAX_VALUE.toLong() -> {
+            val lit = formatIntSmaliHex(value)
+            if (replace) replaceInstruction(index, "const-wide/16 v$register, $lit")
+            else addInstruction(index, "const-wide/16 v$register, $lit")
+        }
+        value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() -> {
+            // Omit 'L' suffix: smali's fixed_32bit_literal rejects positive long_literals in LiteralTools.checkInt.
+            val lit = formatIntSmaliHex(value)
+            if (replace) replaceInstruction(index, "const-wide/32 v$register, $lit")
+            else addInstruction(index, "const-wide/32 v$register, $lit")
+        }
+        else -> {
+            val lit = formatWideSmaliLiteral(value)
+            if (replace) replaceInstruction(index, "const-wide v$register, $lit")
+            else addInstruction(index, "const-wide v$register, $lit")
+        }
+    }
+}
+
+internal fun MutableMethod.rewriteStringFlagDefault(
+    name: String,
+    nameIndex: Int,
+    body: List<Instruction>,
+    target: String,
+    isolating: Boolean,
+) {
+    val descriptor = toDescriptor()
+    assertNoControlFlow(body, name, descriptor)
+
+    val callIndex = stringFlagCallIndex(body, nameIndex)
+        ?: error(
+            "\"$name\" in $descriptor is not followed by $STRING_FLAG_FACTORY within " +
+                "$FACTORY_WINDOW instructions — it is no longer a string flag",
+        )
+    val callInsn = body[callIndex]
+    val nameRegister = callInsn.invokeRegisterAt(0)
+    val stringRegister = callInsn.invokeRegisterAt(1)
+    check(stringRegister != nameRegister) {
+        "\"$name\" in $descriptor shares v$stringRegister between flag name and string default"
+    }
+    check(stringRegister in 0..255) {
+        "\"$name\" in $descriptor uses v$stringRegister outside 8-bit const-string range"
+    }
+
+    val (ownIndex, constIndex) = findDefaultConstIndex(
+        body, nameIndex, callIndex, setOf(stringRegister), name, descriptor,
+    )
+    val constInsn = body[constIndex]
+    check(constInsn.opcodeName().startsWith("CONST_STRING")) {
+        "\"$name\"'s default in $descriptor is a ${constInsn.opcodeName()}, expected CONST_STRING*"
+    }
+    val current = constInsn.stringOrNull()
+        ?: error("\"$name\"'s default in $descriptor carries no string literal")
+    check(current != target) {
+        "\"$name\" already defaults to \"$current\" in $descriptor — forcing the same value would be a no-op"
+    }
+
+    val laterReader = firstForwardReader(body, callIndex, setOf(stringRegister))
+    if (ownIndex == null || laterReader != null) {
+        check(isolating) {
+            val why = if (ownIndex == null) {
+                "takes its string default from a register loaded before the flag's own name"
+            } else {
+                "shares its string default with index $laterReader, which reads v$stringRegister before anything rewrites it"
+            }
+            "\"$name\" in $descriptor $why — pass it in isolating = ... to give it a constant of its own instead."
+        }
+        val restoreIndex = restoreIndexAfterCall(body, callIndex)
+        if (laterReader != null) {
+            val escapedOriginal = escapeSmaliString(current)
+            addInstruction(restoreIndex, "const-string v$stringRegister, \"$escapedOriginal\"")
+        }
+        val escapedTarget = escapeSmaliString(target)
+        addInstruction(callIndex, "const-string v$stringRegister, \"$escapedTarget\"")
+        return
+    }
+
+    check(!isolating) {
+        "\"$name\" in $descriptor loads its own string default and nothing later reads it, so drop " +
+            "it from isolating = ..."
+    }
+    val escapedTarget = escapeSmaliString(target)
+    replaceInstruction(constIndex, "const-string v$stringRegister, \"$escapedTarget\"")
 }
 
 /**
@@ -274,18 +664,11 @@ private fun MutableMethod.isolateAndFlip(
  * which is the approach both long-flag rewrites should have used from the start.
  */
 internal fun BytecodePatchContext.flagHolderClinit(flag: String): MutableMethod {
-    val longFactory = "Lodl;->c(Ljava/lang/String;J)Lodi;"
     val holder = methodsMatching { method ->
         if (method.name != "<clinit>") return@methodsMatching false
         val body = method.implementation?.instructions?.toList() ?: return@methodsMatching false
         body.withIndex().any { (nameIndex, instruction) ->
-            if (instruction.stringOrNull() != flag) return@any false
-            val nameRegister = (instruction as? com.android.tools.smali.dexlib2.iface.instruction
-                .OneRegisterInstruction)?.registerA ?: return@any false
-            (nameIndex + 1 until minOf(nameIndex + 5, body.size)).any { call ->
-                body[call].callsMethod(longFactory) && body[call].invokeRegisterAt(0) == nameRegister &&
-                    (nameIndex + 1 until call).none { body[it].stringOrNull() != null }
-            }
+            instruction.stringOrNull() == flag && longFlagCallIndex(body, nameIndex) != null
         }
     }.sole {
         "Expected exactly one <clinit> declaring \"$flag\", found $it. The flag is either gone " +
