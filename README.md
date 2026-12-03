@@ -271,6 +271,17 @@ from starting, and Emoji Kitchen browse, the custom sticker tab, offline transla
 search never showed any effect. Forcing a flag does not supply downloaded models, locale allowlists
 or language packs behind it.
 
+## Offline Translate
+
+Turns on Gboard's built-in `offline_translate` Phenotype flag and locks both `offline_translate` and
+`config_translate` against runtime Phenotype sync or persisted flag overrides.
+
+When active on Android 12+, Gboard wraps Android's system `TranslationManager`
+(`SystemTranslateProvider`) alongside its online translator. On-device translation requires
+downloaded offline language packs from the device's system translation service (such as Android
+System Intelligence) and an explicit source language (Auto-detect routes online); language pairs
+without local packs fall back to online translation. **Off by default.**
+
 ## Enable Rambler
 
 Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;

@@ -179,6 +179,9 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     crash_out="$work_dir/crash.apk"
     lane "driver +crash" ./gradlew :driver:run -q \
         --args="$apk_path $FLEXBOARD_BUNDLE $crash_out +Crash reporter (debug)"
+    offline_out="$work_dir/offline-translate.apk"
+    lane "driver +offline" ./gradlew :driver:run -q \
+        --args="$apk_path $FLEXBOARD_BUNDLE $offline_out +Offline Translate"
 
     # The driver proves the patches *apply*. It writes a dex and never loads one, so a method ART
     # would reject at class load passes it without complaint -- that is exactly what shipped twice.
@@ -204,6 +207,11 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     else
         skip "verify +crash" "the +crash driver run produced no APK"
     fi
+    if [ -e "$offline_out" ]; then
+        lane "verify +offline" python3 tools/apk/verify.py "$offline_out" --changed-from gboard-apk
+    else
+        skip "verify +offline" "the +offline driver run produced no APK"
+    fi
 
     # And that each opt-in patch changed anything at all. `verify` checks what was emitted; it
     # cannot notice that nothing was, and an emission that produces nothing applies cleanly and
@@ -215,26 +223,37 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     else
         skip "crash emits" "needs both the defaults and the +crash build"
     fi
+    if [ -e "$offline_out" ] && [ -e "$patched_out" ]; then
+        lane "offline emits" python3 tools/apk/verify.py "$offline_out" --differs-from "$patched_out"
+    else
+        skip "offline emits" "needs both the defaults and the +offline build"
+    fi
 elif [ -n "${bundle_error:-}" ]; then
     # Asked for and unusable: one lane fails so the gate does, and the rest say why they did not run.
     fail_lane "bundle" "$bundle_error"
-    for name in "driver" "driver +crash" "verify" "provider guard" "verify +crash" "crash emits"; do
+    for name in "driver" "driver +crash" "driver +offline" "verify" "provider guard" "verify +crash" "verify +offline" "crash emits" "offline emits"; do
         skip "$name" "FLEXBOARD_BUNDLE is set but unusable"
     done
 elif [ -n "${stale_reason:-}" ]; then
     skip "driver" "$stale_reason"
     skip "driver +crash" "$stale_reason"
+    skip "driver +offline" "$stale_reason"
     skip "verify" "needs a bundle built from this tree"
     skip "provider guard" "needs a bundle built from this tree"
     skip "verify +crash" "$stale_reason"
+    skip "verify +offline" "$stale_reason"
     skip "crash emits" "$stale_reason"
+    skip "offline emits" "$stale_reason"
 else
     skip "driver" "set FLEXBOARD_BUNDLE to a built .mpp to execute the patches (gh run download --name patches-bundle)"
     skip "driver +crash" "set FLEXBOARD_BUNDLE to a built .mpp"
+    skip "driver +offline" "set FLEXBOARD_BUNDLE to a built .mpp"
     skip "verify" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "provider guard" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "verify +crash" "needs the driver's output; set FLEXBOARD_BUNDLE"
+    skip "verify +offline" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "crash emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
+    skip "offline emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
 fi
 
 if [ "$run_resources" -eq 0 ]; then

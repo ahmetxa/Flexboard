@@ -272,6 +272,7 @@ EXPECTED = {
     'flag_impl_set_ins': 3,
     'locked_stock_true_flags': [
         'config_agentic_dictation',
+        'config_translate',
         'enable_jetson_in_toolbar',
         'filter_rambler_contributed_input_view_session',
         'nga_enable_undo_delete',
@@ -2499,6 +2500,59 @@ def run(dl, apk=None):
 
         check('rambler: nothing is isolated that is not forced',
               isolated <= forced, str(isolated - forced))
+
+    # ---- offline translate
+    #
+    # OfflineTranslatePatch flips `offline_translate` (Lkfp;->B:Lodi;) on and locks both it and
+    # `config_translate`. Verify the flag declaration's unshared straight-line shape, the SDK_INT >= 31
+    # + Lkfp;->B gate in Lkfp;->fw, and SystemTranslateProvider's TranslationManager lookup.
+    translate_src = os.path.join(
+        repo, 'patches/src/main/kotlin/dev/jz6/flexboard/patches/features/translate',
+        'OfflineTranslatePatch.kt')
+    if os.path.exists(translate_src):
+        with open(translate_src, encoding='utf-8') as source:
+            t_forced, t_isolated = declared_flag_sets(source.read())
+    else:
+        t_forced, t_isolated = None, None
+    if check('offline-translate: the patch declares its flag sets readably', t_forced is not None):
+        for flag in sorted(t_forced):
+            owner = find_string_holder(dl, flag)
+            _c, hins = body(dl, f'{owner}-><clinit>()V') if owner else (None, None)
+            layout = flag_layout(hins, flag) if hins else None
+            if not check(f'offline-translate: {flag} is locatable in the dex', layout is not None):
+                continue
+            check(f'offline-translate: {flag} is actually off, so forcing it means something',
+                  layout['effective'] == 0, f"effective={layout['effective']}")
+            check(f'offline-translate: {flag} isolation matches what its constant sharing requires',
+                  layout['isolate'] == (flag in t_isolated),
+                  f"dex says isolate={layout['isolate']}, patch says {flag in t_isolated}")
+            jumps = [m for _pc, m, _a in (hins or [])
+                     if m.startswith(('if-', 'goto', 'packed-switch', 'sparse-switch'))]
+            check(f'offline-translate: {flag} sits in straight-line code',
+                  not jumps, str(sorted(set(jumps))))
+
+        check('offline-translate: nothing is isolated that is not forced',
+              t_isolated <= t_forced, str(t_isolated - t_forced))
+
+    c_, ins_ = body(dl, 'Lkfp;->fw(Loyq;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Loax;)Z')
+    if check('offline-translate: Lkfp;->fw reader method exists', ins_ is not None):
+        check('offline-translate: Lkfp;->fw checks SDK_INT >= 31',
+              any(n_.startswith('sget') and 'Build$VERSION;->SDK_INT' in (a_ or '') for _pc, n_, a_ in ins_) and
+              any(n_.startswith('const') and literal_of(a_) == 31 for _pc, n_, a_ in ins_))
+        check('offline-translate: Lkfp;->fw reads Lkfp;->B:Lodi;',
+              any(n_.startswith('sget-object') and 'Lkfp;->B:Lodi;' in (a_ or '') for _pc, n_, a_ in ins_))
+        check('offline-translate: Lkfp;->fw instantiates SystemTranslateProvider and Lkeb;',
+              any(n_ == 'new-instance' and 'Lcom/google/android/apps/inputmethod/libs/translate/SystemTranslateProvider;' in (a_ or '')
+                  for _pc, n_, a_ in ins_) and
+              any(n_ == 'new-instance' and 'Lkeb;' in (a_ or '') for _pc, n_, a_ in ins_))
+
+    c_, ins_ = body(dl, 'Lcom/google/android/apps/inputmethod/libs/translate/SystemTranslateProvider;-><init>(Landroid/content/Context;)V')
+    if check('offline-translate: SystemTranslateProvider.<init> exists', ins_ is not None):
+        check('offline-translate: SystemTranslateProvider queries the translation system service',
+              any(n_.startswith('const-string') and "'translation'" in (a_ or '') for _pc, n_, a_ in ins_) and
+              any(n_.startswith('invoke') and 'Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;' in (a_ or '')
+                  for _pc, n_, a_ in ins_) and
+              any('Landroid/view/translation/TranslationManager;' in (a_ or '') for _pc, _n, a_ in ins_))
 
     # ---- modern keypress haptics
     #
