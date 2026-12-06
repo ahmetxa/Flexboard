@@ -289,11 +289,13 @@ Emoji Kitchen Browse, and unlocks Browse and server-search language restrictions
 the relevant Phenotype flags against runtime overrides.
 
 When Gboard's MDD `emoji_kitchen_mdd_data_file_group` (`emoji_kitchen.db`) is absent on a resigned
-build, `TenorContentFetcher` still serves live Emoji Kitchen stickers over HTTP, but its supported
-emoji keyword query fails with an empty set that would hide every emoji in Browse's picker bar.
-Flexboard skips applying that empty filter so the full emoji picker stays usable. Free-text Emoji
-Kitchen search and on-device SCAM/Gemma ranking still depend on server-delivered MDD or AICore
-assets and degrade cleanly without crashing. **Off by default.**
+build, `TenorContentFetcher` still serves live Emoji Kitchen stickers over HTTP, but its ready
+check hides the Browse button in the Emoji Kitchen carousel and its supported emoji keyword query
+fails with an empty set that would hide every emoji in Browse's picker bar. Flexboard keeps the
+Browse entry button enabled when the extension is available and skips applying the empty filter so
+the full emoji picker stays usable. Free-text Emoji Kitchen search and on-device SCAM/Gemma ranking
+still depend on server-delivered MDD or AICore assets and degrade cleanly without crashing. **Off
+by default.**
 
 ## Enable Rambler
 

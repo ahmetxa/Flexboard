@@ -1,6 +1,7 @@
 package dev.jz6.flexboard.patches.features.emojikitchen
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.BytecodePatchContext
@@ -14,6 +15,7 @@ import dev.jz6.flexboard.patches.shared.assertNotReadBeforeWritten
 import dev.jz6.flexboard.patches.shared.assertRegisterCount
 import dev.jz6.flexboard.patches.shared.basePatch
 import dev.jz6.flexboard.patches.shared.callsMethod
+import dev.jz6.flexboard.patches.shared.checkFieldExists
 import dev.jz6.flexboard.patches.shared.checkMethodExists
 import dev.jz6.flexboard.patches.shared.forceFlagsOn
 import dev.jz6.flexboard.patches.shared.forceStringFlags
@@ -36,11 +38,30 @@ private const val BROWSE_DISPLAY_REGISTERS = 30
 private const val BROWSE_SCRATCH_REGISTER = 5
 private const val SKIP_EMPTY_FILTER_LABEL = "flexboard_skip_empty_emoji_filter"
 
+private const val BROWSE_ENTRY_GATE_CLASS = "Lniy;"
+private const val CONTENT_FETCHER_INTERFACE = "Lnkj;"
+private const val BROWSE_ENTRY_OPTIONS = "Lnmw;"
+private const val FLUENT_FUTURE = "Loin;"
+private const val SUPPLIER_INTERFACE = "Lwbb;"
+private const val CONTENT_FETCHER_IS_READY = "$CONTENT_FETCHER_INTERFACE->i()$FLUENT_FUTURE"
+private const val BROWSE_ENTRY_SUPPLIER_FIELD = "$BROWSE_ENTRY_OPTIONS->b:$SUPPLIER_INTERFACE"
+private const val SUPPLIER_GET = "$SUPPLIER_INTERFACE->get()Ljava/lang/Object;"
+private const val FLUENT_FUTURE_IMMEDIATE = "$FLUENT_FUTURE->k(Ljava/lang/Object;)$FLUENT_FUTURE"
+private const val BROWSE_ENTRY_GATE_REGISTERS = 4
+
 private fun emojiKitchenBrowseDisplayFingerprint() = Fingerprint(
     definingClass = BROWSE_KEYBOARD,
     name = "D",
     parameters = listOf(IMMUTABLE_SET, "Ljava/lang/String;", ACTIVATION_SOURCE),
     returnType = "V",
+)
+
+private fun browseEntryPointGateFingerprint() = Fingerprint(
+    definingClass = BROWSE_ENTRY_GATE_CLASS,
+    name = "g",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    parameters = listOf(CONTENT_FETCHER_INTERFACE, BROWSE_ENTRY_OPTIONS),
+    returnType = FLUENT_FUTURE,
 )
 
 /**
@@ -63,11 +84,16 @@ private fun emojiKitchenBrowseDisplayFingerprint() = Fingerprint(
  *   registers in their `<clinit>`s and therefore require `isolating`. `Liuh;->r` shares hoisted
  *   `"-"` and also requires `isolating`.
  * - Without `emoji_kitchen_mdd_data_file_group` (`Lnlv;->b`), `Lnkp;` falls back to `Lnkt;`
- *   (`TenorContentFetcher`). `Lnkt;->d(query)` fetches live Emoji Kitchen stickers over HTTP, while
- *   `Lnkt;->f()` fails and feeds an empty `Lwim;` to `EmojiKitchenBrowseKeyboard;->D(...)`, which
- *   would pass `Optional.of(emptySet)` into `Lnxm;->b(Lwim;)V` and hide every emoji in the Browse
- *   picker bar. Skipping `Lnxm;->b` when the set is empty keeps `Lnxm;->h` as `Optional.empty()`
- *   so the full emoji bar remains selectable.
+ *   (`TenorContentFetcher`). `Lnkt;->i()` returns `false`, which causes `Lniy;->g(Lnkj;Lnmw;)Loin;`
+ *   (read by `Lmnx;->accept`, `Lnnq;->h`, and `Lnnz;->b`) to hide the Browse entry button
+ *   (`Lnoe;->a`) in the Emoji Kitchen carousel in favour of the settings gear (`Lnoi;->a`).
+ *   Bypassing `Lnkj;->i()` in `Lniy;->g` while preserving `Lnmw;->b` (`Litm;->b(ctx)`) exposes
+ *   Browse without weakening `Lnkt;->i()` for SQLite-only search paths (`Liue;`, `Liub;`).
+ * - `Lnkt;->d(query)` fetches live Emoji Kitchen stickers over HTTP, while `Lnkt;->f()` fails and
+ *   feeds an empty `Lwim;` to `EmojiKitchenBrowseKeyboard;->D(...)`, which would pass
+ *   `Optional.of(emptySet)` into `Lnxm;->b(Lwim;)V` and hide every emoji in the Browse picker
+ *   bar. Skipping `Lnxm;->b` when the set is empty keeps `Lnxm;->h` as `Optional.empty()` so the
+ *   full emoji bar remains selectable.
  * - Free-text Emoji Kitchen search (`Liue;`/`Liub;`) and Hat 2B (SCAM index `Liuw;`, AICore
  *   Embedding Gemma `Lfkg;`, Gemma ranker `Ljbp;`) remain gated on server-delivered MDD / AICore
  *   assets and degrade cleanly without crashing.
@@ -76,10 +102,10 @@ private fun emojiKitchenBrowseDisplayFingerprint() = Fingerprint(
 val emojiKitchenBrowsePatch = bytecodePatch(
     name = "Emoji Kitchen Browse",
     description = "Enables Emoji Kitchen Browse entry point v2, transitions from the Emoji tab, " +
-        "all-language Browse access, and preserves the Tenor-backed emoji picker bar on resigned " +
-        "builds without downloaded MDD emoji_kitchen.db assets. Free-text Emoji Kitchen search " +
-        "and on-device SCAM/Gemma ranking still require server-delivered MDD or AICore assets. " +
-        "Off by default.",
+        "all-language Browse access, exposes the Browse entry button in the Emoji Kitchen " +
+        "carousel, and preserves the Tenor-backed emoji picker bar on resigned builds without " +
+        "downloaded MDD emoji_kitchen.db assets. Free-text Emoji Kitchen search and on-device " +
+        "SCAM/Gemma ranking still require server-delivered MDD or AICore assets. Off by default.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
@@ -112,8 +138,50 @@ val emojiKitchenBrowsePatch = bytecodePatch(
             "supported_languages_for_emoji_kitchen_browse",
         )
 
+        browseEntryPointGateFingerprint().method.allowBrowseEntryPointWithoutSqlite(this)
         emojiKitchenBrowseDisplayFingerprint().method.skipEmptySupportedEmojiFilter(this)
     }
+}
+
+private fun MutableMethod.allowBrowseEntryPointWithoutSqlite(context: BytecodePatchContext) {
+    context.checkFieldExists(BROWSE_ENTRY_SUPPLIER_FIELD, "Emoji Kitchen Browse entry gate")
+    context.checkMethodExists(CONTENT_FETCHER_IS_READY, "Emoji Kitchen Browse entry gate")
+    context.checkMethodExists(SUPPLIER_GET, "Emoji Kitchen Browse entry gate")
+    context.checkMethodExists(FLUENT_FUTURE_IMMEDIATE, "Emoji Kitchen Browse entry gate")
+
+    for (publicType in listOf(BROWSE_ENTRY_OPTIONS, SUPPLIER_INTERFACE, FLUENT_FUTURE)) {
+        val def = context.classDefByOrNull(publicType)
+            ?: error("$publicType is not in the APK")
+        check(AccessFlags.PUBLIC.isSet(def.accessFlags)) {
+            "$publicType is no longer public"
+        }
+    }
+
+    check(AccessFlags.STATIC.isSet(accessFlags)) {
+        "$BROWSE_ENTRY_GATE_CLASS->g is no longer static"
+    }
+    assertRegisterCount(BROWSE_ENTRY_GATE_REGISTERS, "$BROWSE_ENTRY_GATE_CLASS->g")
+    val impl = implementation ?: error("$BROWSE_ENTRY_GATE_CLASS->g has no implementation")
+    check(impl.tryBlocks.isEmpty()) {
+        "$BROWSE_ENTRY_GATE_CLASS->g now has try blocks; cannot insert early return"
+    }
+    val body = instructions.toList()
+    check(body.isNotEmpty() && body[0].callsMethod(CONTENT_FETCHER_IS_READY)) {
+        "$BROWSE_ENTRY_GATE_CLASS->g no longer opens with $CONTENT_FETCHER_IS_READY"
+    }
+
+    addInstructions(
+        0,
+        """
+            iget-object v0, p1, $BROWSE_ENTRY_SUPPLIER_FIELD
+            invoke-interface { v0 }, $SUPPLIER_GET
+            move-result-object v0
+            check-cast v0, Ljava/lang/Boolean;
+            invoke-static { v0 }, $FLUENT_FUTURE_IMMEDIATE
+            move-result-object v0
+            return-object v0
+        """.trimIndent(),
+    )
 }
 
 private fun MutableMethod.skipEmptySupportedEmojiFilter(context: BytecodePatchContext) {

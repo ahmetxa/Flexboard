@@ -2777,6 +2777,29 @@ def run(dl, apk=None):
               any(n_ == 'new-instance' and 'Ljava/lang/IllegalStateException;' in (a_ or '')
                   for _pc, n_, a_ in ins_))
 
+    # Browse entry gate Lniy;->g(Lnkj;Lnmw;)Loin;
+    entry_gate_desc = 'Lniy;->g(Lnkj;Lnmw;)Loin;'
+    c_, ins_ = body(dl, entry_gate_desc)
+    if check('emoji-kitchen-browse: Lniy;->g entry gate exists', ins_ is not None):
+        check('emoji-kitchen-browse: Lniy;->g is public static',
+              (method_access_flags(dl, entry_gate_desc) or 0) & 0x9 == 0x9, entry_gate_desc)
+        check('emoji-kitchen-browse: Lniy;->g register/ins count matches pin',
+              c_['registers'] == 4 and c_['ins'] == 2, f"{c_['registers']}/{c_['ins']}")
+        check('emoji-kitchen-browse: Lniy;->g opens with invoke-interface Lnkj;->i()Loin;',
+              bool(ins_) and ins_[0][1] == 'invoke-interface' and
+              'Lnkj;->i()Loin;' in (ins_[0][2] or ''),
+              str(ins_[0] if ins_ else None))
+    for pub_cls in ('Lnmw;', 'Lwbb;', 'Loin;'):
+        af_ = class_access_flags(dl, pub_cls)
+        check(f'emoji-kitchen-browse: {pub_cls} is public',
+              af_ is not None and bool(af_ & 0x1), f'af={af_}')
+    check('emoji-kitchen-browse: Lnmw;->b:Lwbb; exists and is public',
+          (field_access_flags(dl, 'Lnmw;->b:Lwbb;') or 0) & 0x1 == 0x1)
+    check('emoji-kitchen-browse: Lwbb;->get() exists and is public',
+          (method_access_flags(dl, 'Lwbb;->get()Ljava/lang/Object;') or 0) & 0x1 == 0x1)
+    check('emoji-kitchen-browse: Loin;->k(Object) exists and is public static',
+          (method_access_flags(dl, 'Loin;->k(Ljava/lang/Object;)Loin;') or 0) & 0x9 == 0x9)
+
     mdd_owner = find_string_holder(dl, 'emoji_kitchen_mdd_data_file_group')
     _c, mdd_hins = body(dl, f'{mdd_owner}-><clinit>()V') if mdd_owner else (None, None)
     check('emoji-kitchen-browse: emoji_kitchen_mdd_data_file_group ships empty proto Ltkw;->a',
