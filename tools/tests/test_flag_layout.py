@@ -22,6 +22,7 @@ import preflight as P  # noqa: E402
 
 FACTORY = "Lodl;->a(Ljava/lang/String;Z)Lodi;"
 LONG_FACTORY = "Lodl;->c(Ljava/lang/String;J)Lodi;"
+STRING_FACTORY = "Lodl;->e(Ljava/lang/String;Ljava/lang/String;)Lodi;"
 
 
 def declare(flag, register, const=None, field="a"):
@@ -31,6 +32,19 @@ def declare(flag, register, const=None, field="a"):
         rows.append(("const/4", f"v{register}, #{const}"))
     rows += [
         ("invoke-static", "{v0, v%d}, %s" % (register, FACTORY)),
+        ("move-result-object", "v0"),
+        ("sput-object", f"v0, Lholder;->{field}:Lodi;"),
+    ]
+    return rows
+
+
+def declare_string(flag, register, const=None, field="a"):
+    """The instructions Gboard emits per String flag, with the default literal optional."""
+    rows = [("const-string", f"v0, '{flag}'")]
+    if const is not None:
+        rows.append(("const-string", f"v{register}, {const!r}"))
+    rows += [
+        ("invoke-static", "{v0, v%d}, %s" % (register, STRING_FACTORY)),
         ("move-result-object", "v0"),
         ("sput-object", f"v0, Lholder;->{field}:Lodi;"),
     ]
@@ -127,6 +141,64 @@ class DeclaredSets(unittest.TestCase):
 
     def test_no_call_is_reported_rather_than_guessed(self):
         self.assertEqual(P.declared_flag_sets("no call here"), (None, None))
+
+
+class StringFlagLayout(unittest.TestCase):
+    def test_own_unshared_string_including_empty(self):
+        ins = stream(
+            *declare_string("alpha", 1, "", "a"),
+            *declare_string("beta", 1, "en", "b"),
+        )
+        alpha = P.string_flag_layout(ins, "alpha")
+        self.assertTrue(alpha["own"])
+        self.assertEqual(alpha["effective"], "")
+        self.assertFalse(alpha["isolate"])
+
+        beta = P.string_flag_layout(ins, "beta")
+        self.assertTrue(beta["own"])
+        self.assertEqual(beta["effective"], "en")
+        self.assertFalse(beta["isolate"])
+
+    def test_hoisted_and_forward_shared_strings_require_isolation(self):
+        ins = stream(
+            *declare_string("first", 4, "-", "a"),
+            *declare_string("second", 4, None, "b"),
+        )
+        first = P.string_flag_layout(ins, "first")
+        self.assertTrue(first["own"])
+        self.assertTrue(first["shared"])
+        self.assertTrue(first["isolate"])
+        self.assertEqual(first["effective"], "-")
+
+        second = P.string_flag_layout(ins, "second")
+        self.assertFalse(second["own"])
+        self.assertTrue(second["isolate"])
+        self.assertEqual(second["effective"], "-")
+
+    def test_boolean_flag_is_not_treated_as_string(self):
+        ins = stream(*declare("bool_flag", 1, 0), *declare_string("str_flag", 1, "en", "b"))
+        self.assertIsNone(P.string_flag_layout(ins, "bool_flag"))
+        self.assertEqual(P.string_flag_layout(ins, "str_flag")["effective"], "en")
+
+
+class DeclaredStringSets(unittest.TestCase):
+    SOURCE = '''
+        forceStringFlags(
+            mapOf(
+                "one" to "*",
+                "two" to "en,tr",
+            ),
+            // a comment naming "three" to "x" must not be read
+            isolating = setOf(
+                "two",
+            ),
+        )
+    '''
+
+    def test_parses_mapping_and_isolation(self):
+        forced, isolated = P.declared_string_flag_sets(self.SOURCE)
+        self.assertEqual(forced, {"one": "*", "two": "en,tr"})
+        self.assertEqual(isolated, {"two"})
 
 
 if __name__ == "__main__":

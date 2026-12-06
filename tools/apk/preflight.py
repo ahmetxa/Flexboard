@@ -32,6 +32,7 @@ Edit `BINDINGS` and the register counts in `EXPECTED`. Everything else is struct
 carry over untouched — if a *check* needs rewriting rather than a constant, that is the signal that
 a patch needs rewriting too.
 """
+import ast
 import os
 import re
 import struct
@@ -108,6 +109,7 @@ BINDINGS = {
     'ime_base': 'Lad;',                   # expected in the settings-fragment superclass chain
     'fragment_host': 'Lbav;',             # declares the z( TypedArray resource-id helper
     'fragment_args': 'Lcej;',             # e(Bundle)V, the argument sink for the hosted screen
+    'emoji_picker_options_builder': 'Lnxm;',  # builder passed supported-emoji filter in Browse D()
 }
 
 EXPECTED = {
@@ -266,6 +268,8 @@ EXPECTED = {
     'vibration_mode_class': 'Lpoi;',
     'vibration_mode_method': 'b',
     'vibration_mode_registers': 7,
+    'browse_display_registers': 30,
+    'browse_scratch_register': 5,
     # ---- phenotype flag locking
     'flag_impl_clinit_registers': 1,
     'flag_impl_set_registers': 4,
@@ -381,6 +385,71 @@ def flag_layout(ins, flag):
     }
 
 
+def string_of(a):
+    """The Python str carried by a `const-string` operand text, or None."""
+    if not a or ',' not in a:
+        return None
+    lit = a.split(',', 1)[1].strip()
+    try:
+        val = ast.literal_eval(lit)
+    except (SyntaxError, ValueError):
+        return None
+    return val if isinstance(val, str) else None
+
+
+def string_flag_layout(ins, flag):
+    """How a String Phenotype flag takes its default, mirroring `rewriteStringFlagDefault`."""
+    idx = next((i for i, (_pc, n_, a_) in enumerate(ins)
+                if n_.startswith('const-string') and string_of(a_) == flag), None)
+    if idx is None:
+        return None
+    flag_store = BINDINGS['flag_store']
+    factory = f'{flag_store}->e(Ljava/lang/String;Ljava/lang/String;)Lodi;'
+    name_register = regs(ins[idx][2])[:1]
+    if not name_register:
+        return None
+
+    def writes(j):
+        n, a = ins[j][1:]
+        operands = regs(a)
+        _extra_sources, wide_dest = wide_pairs(n, operands)
+        return (not n.startswith(READS_FIRST_OPERAND) and operands[:1] == [reg]) or reg in wide_dest
+
+    call = None
+    for j in range(idx + 1, min(idx + 6, len(ins))):
+        n_, a_ = ins[j][1], ins[j][2] or ''
+        if (n_.startswith('invoke-static') and a_.endswith(factory)
+                and invoke_regs(a_)[:1] == name_register):
+            call = j
+            break
+        operands = regs(a_)
+        _extra_sources, wide_dest = wide_pairs(n_, operands)
+        if (not n_.startswith(READS_FIRST_OPERAND) and operands[:1] == name_register) or name_register[0] in wide_dest:
+            break
+        if f'{flag_store}->' in a_ and n_.startswith('invoke'):
+            break
+    if call is None:
+        return None
+
+    reg = invoke_regs(ins[call][2])[1]
+    own = [j for j in range(idx + 1, call) if writes(j)]
+    src = own[-1] if own else next((j for j in range(idx - 1, -1, -1) if writes(j)), None)
+    nxt = next((j for j in range(call + 1, len(ins)) if writes(j)), len(ins))
+    later = [j for j in range(call + 1, nxt)
+             if reg in (invoke_regs(ins[j][2] or '') if ins[j][1].startswith('invoke')
+                        else regs(ins[j][2] or '') if ins[j][1].startswith(READS_FIRST_OPERAND)
+                        else regs(ins[j][2] or '')[1:])]
+
+    return {
+        'own': bool(own),
+        'effective': (string_of(ins[src][2])
+                      if src is not None and ins[src][1].startswith('const-string') else None),
+        'shared': bool(later),
+        'isolate': bool(later) or not own,
+        'register': reg,
+    }
+
+
 def declared_flag_calls(source):
     """Each forced/isolation set in the source, one per forceFlagsOn call."""
     source = re.sub(r'//[^\n]*', '', source)
@@ -399,6 +468,24 @@ def declared_flag_sets(source):
     two copies of the same assumption.
     """
     calls = declared_flag_calls(source)
+    return calls[0] if len(calls) == 1 else (None, None)
+
+
+def declared_string_flag_calls(source):
+    """Each {flag: target}/isolation pair in the source, one per forceStringFlags call."""
+    source = re.sub(r'//[^\n]*', '', source)
+    out = []
+    for call in re.finditer(r'forceStringFlags\((.*?)\n\s*\)\n', source, re.S):
+        positional, _, isolating = call.group(1).partition('isolating')
+        mapping = dict(re.findall(r'"([a-z0-9_]+)"\s+to\s+"([^"]*)"', positional))
+        iso = set(re.findall(r'"([a-z0-9_]+)"', isolating))
+        out.append((mapping, iso))
+    return out
+
+
+def declared_string_flag_sets(source):
+    """The string flags a one-call patch forces and the subset it isolates, read from source."""
+    calls = declared_string_flag_calls(source)
     return calls[0] if len(calls) == 1 else (None, None)
 
 
@@ -2553,6 +2640,148 @@ def run(dl, apk=None):
               any(n_.startswith('invoke') and 'Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;' in (a_ or '')
                   for _pc, n_, a_ in ins_) and
               any('Landroid/view/translation/TranslationManager;' in (a_ or '') for _pc, _n, a_ in ins_))
+
+    # ---- emoji kitchen browse
+    #
+    # EmojiKitchenBrowsePatch flips three shared boolean flags and two string language flags (one
+    # shared, one unshared), locks `supported_languages_for_emoji_kitchen_browse` (`""` in Lqas),
+    # and skips Lnxm;->b(Lwim;)V in EmojiKitchenBrowseKeyboard;->D when the supported set is empty.
+    browse_src = os.path.join(
+        repo, 'patches/src/main/kotlin/dev/jz6/flexboard/patches/features/emojikitchen',
+        'EmojiKitchenBrowsePatch.kt')
+    if os.path.exists(browse_src):
+        with open(browse_src, encoding='utf-8') as source:
+            browse_text = source.read()
+        ek_bool_forced, ek_bool_iso = declared_flag_sets(browse_text)
+        ek_str_forced, ek_str_iso = declared_string_flag_sets(browse_text)
+    else:
+        ek_bool_forced, ek_bool_iso = None, None
+        ek_str_forced, ek_str_iso = None, None
+
+    if check('emoji-kitchen-browse: the patch declares its boolean flag sets readably',
+             ek_bool_forced is not None):
+        for flag in sorted(ek_bool_forced):
+            owner = find_string_holder(dl, flag)
+            _c, hins = body(dl, f'{owner}-><clinit>()V') if owner else (None, None)
+            layout = flag_layout(hins, flag) if hins else None
+            if not check(f'emoji-kitchen-browse: {flag} is locatable in the dex', layout is not None):
+                continue
+            check(f'emoji-kitchen-browse: {flag} is actually off, so forcing it means something',
+                  layout['effective'] == 0, f"effective={layout['effective']}")
+            check(f'emoji-kitchen-browse: {flag} isolation matches what its constant sharing requires',
+                  layout['isolate'] == (flag in ek_bool_iso),
+                  f"dex says isolate={layout['isolate']}, patch says {flag in ek_bool_iso}")
+            jumps = [m for _pc, m, _a in (hins or [])
+                     if m.startswith(('if-', 'goto', 'packed-switch', 'sparse-switch'))]
+            check(f'emoji-kitchen-browse: {flag} sits in straight-line code',
+                  not jumps, str(sorted(set(jumps))))
+        check('emoji-kitchen-browse: no boolean flag is isolated without being forced',
+              ek_bool_iso <= ek_bool_forced, str(ek_bool_iso - ek_bool_forced))
+
+    if check('emoji-kitchen-browse: the patch declares its string flag sets readably',
+             ek_str_forced is not None):
+        for flag, target_val in sorted(ek_str_forced.items()):
+            owner = find_string_holder(dl, flag)
+            _c, hins = body(dl, f'{owner}-><clinit>()V') if owner else (None, None)
+            layout = string_flag_layout(hins, flag) if hins else None
+            if not check(f'emoji-kitchen-browse: {flag} is locatable in the dex', layout is not None):
+                continue
+            check(f'emoji-kitchen-browse: {flag} differs from target {target_val!r}',
+                  layout['effective'] != target_val, f"effective={layout['effective']!r}")
+            check(f'emoji-kitchen-browse: {flag} isolation matches what its constant sharing requires',
+                  layout['isolate'] == (flag in ek_str_iso),
+                  f"dex says isolate={layout['isolate']}, patch says {flag in ek_str_iso}")
+            jumps = [m for _pc, m, _a in (hins or [])
+                     if m.startswith(('if-', 'goto', 'packed-switch', 'sparse-switch'))]
+            check(f'emoji-kitchen-browse: {flag} sits in straight-line code',
+                  not jumps, str(sorted(set(jumps))))
+        check('emoji-kitchen-browse: no string flag is isolated without being forced',
+              ek_str_iso <= set(ek_str_forced), str(ek_str_iso - set(ek_str_forced)))
+
+    browse_lang_owner = find_string_holder(dl, 'supported_languages_for_emoji_kitchen_browse')
+    _c, browse_lang_hins = (body(dl, f'{browse_lang_owner}-><clinit>()V')
+                            if browse_lang_owner else (None, None))
+    browse_lang_layout = (string_flag_layout(browse_lang_hins, 'supported_languages_for_emoji_kitchen_browse')
+                          if browse_lang_hins else None)
+    if check('emoji-kitchen-browse: supported_languages_for_emoji_kitchen_browse is locatable',
+             browse_lang_layout is not None):
+        check('emoji-kitchen-browse: stock browse language filter is empty (matches all in Lqas)',
+              browse_lang_layout['effective'] == '',
+              f"effective={browse_lang_layout['effective']!r}")
+
+    builder_cls = B['emoji_picker_options_builder']
+    builder_af = class_access_flags(dl, builder_cls)
+    check('emoji-kitchen-browse: emoji picker builder class is public',
+          builder_af is not None and bool(builder_af & 0x1), f'af={builder_af}')
+    imm_chain = superclass_chain(dl, B['immutable_set'])
+    check('emoji-kitchen-browse: Lwim; superclass chain reaches AbstractCollection',
+          'Ljava/util/AbstractCollection;' in imm_chain, str(imm_chain))
+
+    set_emojis_desc = f"{builder_cls}->b({B['immutable_set']})V"
+    finish_emojis_desc = f"{builder_cls}->c()V"
+    check('emoji-kitchen-browse: Lnxm;->b(Lwim;)V exists and is public',
+          (method_access_flags(dl, set_emojis_desc) or 0) & 0x1 == 0x1, set_emojis_desc)
+    check('emoji-kitchen-browse: Lnxm;->c()V exists and is public',
+          (method_access_flags(dl, finish_emojis_desc) or 0) & 0x1 == 0x1, finish_emojis_desc)
+
+    browse_d_desc = (
+        f"Lcom/google/android/apps/inputmethod/libs/search/emojikitchenbrowse/"
+        f"EmojiKitchenBrowseKeyboard;->D({B['immutable_set']}Ljava/lang/String;Loax;)V"
+    )
+    d_browse, c_browse, _ = ddis.find(browse_d_desc, dl)
+    ins_browse = ddis.disasm(d_browse, c_browse) if c_browse else None
+    if check('emoji-kitchen-browse: EmojiKitchenBrowseKeyboard;->D exists', ins_browse is not None):
+        check('emoji-kitchen-browse: D() register count matches pin',
+              c_browse['registers'] == E['browse_display_registers'],
+              f"got {c_browse['registers']}")
+        b_calls = [i for i, (_pc, n_, a_) in enumerate(ins_browse)
+                   if n_.startswith('invoke') and set_emojis_desc in (a_ or '')]
+        if check('emoji-kitchen-browse: D() calls Lnxm;->b(Lwim;)V exactly once',
+                 len(b_calls) == 1, str(len(b_calls))):
+            bi = b_calls[0]
+            check('emoji-kitchen-browse: Lnxm;->c()V immediately follows Lnxm;->b',
+                  bi + 1 < len(ins_browse) and ins_browse[bi + 1][1].startswith('invoke')
+                  and finish_emojis_desc in (ins_browse[bi + 1][2] or ''),
+                  str(ins_browse[bi + 1] if bi + 1 < len(ins_browse) else None))
+            b_regs = invoke_regs(ins_browse[bi][2])
+            check('emoji-kitchen-browse: set register fits packed invoke (<16)',
+                  len(b_regs) == 2 and b_regs[1] < PACKED_INVOKE_REGISTER_LIMIT, str(b_regs))
+            sw_b = verify.switch_case_targets(d_browse, c_browse, ins_browse)
+            ch_b = verify.catch_targets(d_browse, c_browse, ins_browse)
+            free_b = live_free(ins_browse, c_browse['registers'], ins_browse[bi][0], sw_b, ch_b)
+            check('emoji-kitchen-browse: scratch register is CFG-dead at Lnxm;->b site',
+                  E['browse_scratch_register'] in free_b,
+                  f"v{E['browse_scratch_register']} not in {free_b}")
+
+    c_, ins_ = body(dl, 'Ljap;->fw(Loyq;Landroid/view/inputmethod/EditorInfo;ZLjava/util/Map;Loax;)Z')
+    if check('emoji-kitchen-browse: Ljap;->fw exists', ins_ is not None):
+        check('emoji-kitchen-browse: Ljap;->fw checks Ljap;->q:Lqvc;',
+              any(n_ == 'iget-object' and 'Ljap;->q:Lqvc;' in (a_ or '') for _pc, n_, a_ in ins_))
+
+    c_, ins_ = body(dl, 'Lixy;->getModuleDef(Landroid/content/Context;)Lqaz;')
+    if check('emoji-kitchen-browse: Lixy;->getModuleDef exists', ins_ is not None):
+        check('emoji-kitchen-browse: Lixy registers IEmojiKitchenBrowseExtension with Ljba;->a',
+              any('IEmojiKitchenBrowseExtension;' in (a_ or '') for _pc, _n, a_ in ins_) and
+              any('Ljba;->a:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_))
+
+    c_, ins_ = body(dl, 'Lhxf;-><clinit>()V')
+    if check('emoji-kitchen-browse: Lhxf;-><clinit> exists', ins_ is not None):
+        check('emoji-kitchen-browse: Lhxf;-><clinit> reads Loaq;->f:Lodi;',
+              any('Loaq;->f:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_))
+
+    c_, ins_ = body(dl, 'Lnkt;->d(Ljava/lang/String;)Loin;')
+    check('emoji-kitchen-browse: TenorContentFetcher;->d exists for live mixes', ins_ is not None)
+    c_, ins_ = body(dl, 'Lnkt;->f()Loin;')
+    if check('emoji-kitchen-browse: TenorContentFetcher;->f exists', ins_ is not None):
+        check('emoji-kitchen-browse: TenorContentFetcher;->f still throws IllegalStateException',
+              any(n_ == 'new-instance' and 'Ljava/lang/IllegalStateException;' in (a_ or '')
+                  for _pc, n_, a_ in ins_))
+
+    mdd_owner = find_string_holder(dl, 'emoji_kitchen_mdd_data_file_group')
+    _c, mdd_hins = body(dl, f'{mdd_owner}-><clinit>()V') if mdd_owner else (None, None)
+    check('emoji-kitchen-browse: emoji_kitchen_mdd_data_file_group ships empty proto Ltkw;->a',
+          mdd_hins is not None and
+          any('Ltkw;->a:Ltkw;' in (a_ or '') for _pc, _n, a_ in mdd_hins))
 
     # ---- modern keypress haptics
     #
