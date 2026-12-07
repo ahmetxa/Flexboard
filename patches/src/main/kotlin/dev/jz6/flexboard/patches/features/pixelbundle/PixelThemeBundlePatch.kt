@@ -44,7 +44,6 @@ private const val REQUIRED_MANUFACTURER = "Google"
 private fun pixelBundleOnReceiveFingerprint() = Fingerprint(
     definingClass = RECEIVER_CLASS,
     name = "onReceive",
-    accessFlags = listOf(AccessFlags.PUBLIC),
     parameters = listOf(ANDROID_CONTEXT, "Landroid/content/Intent;"),
     returnType = "V",
 )
@@ -90,6 +89,9 @@ val pixelThemeBundlePatch = bytecodePatch(
 }
 
 private fun MutableMethod.removePixelBundleDeviceGates() {
+    check(AccessFlags.PUBLIC.isSet(accessFlags)) {
+        "$RECEIVER_ON_RECEIVE is no longer public"
+    }
     check(!AccessFlags.STATIC.isSet(accessFlags)) {
         "$RECEIVER_ON_RECEIVE is unexpectedly static"
     }
