@@ -59,6 +59,7 @@ KEYBOARD_VIEW = 'Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardV
 LATIN_IME = 'Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;'
 ABSTRACT_IME = 'Lcom/google/android/libraries/inputmethod/ime/AbstractIme;'
 LATIN_APP = 'Lmxa;'
+PIXEL_BUNDLE_RECEIVER = 'Lcom/google/android/libraries/inputmethod/pixelbundle/PixelBundleBroadcastReceiver;'
 ACCESS_POINTS_BAR = ('Lcom/google/android/libraries/inputmethod/accesspoint/widget/'
                      'AccessPointsBar;')
 CONTEXT = 'Landroid/content/Context;'
@@ -285,6 +286,8 @@ EXPECTED = {
     # method is isVibrationEnabled, not a suppression gate, and blanking it turned the vibrator
     # off. Nothing reads these now, and a pin in front of no edit can only fail a build that
     # would have been fine.
+    'pixel_bundle_on_receive_registers': 10,
+    'pixel_bundle_min_sdk': 36,
 }
 
 # --------------------------------------------------------------------------- dex helpers
@@ -2805,6 +2808,141 @@ def run(dl, apk=None):
     check('emoji-kitchen-browse: emoji_kitchen_mdd_data_file_group ships empty proto Ltkw;->a',
           mdd_hins is not None and
           any('Ltkw;->a:Ltkw;' in (a_ or '') for _pc, _n, a_ in mdd_hins))
+
+    # ---- pixel theme bundle
+    #
+    # PixelThemeBundlePatch nops only the SDK_INT >= 36 and Build.MANUFACTURER == "Google"
+    # branches in PixelBundleBroadcastReceiver->onReceive while keeping the null-action guard,
+    # manifest receiver permission, and outbound PixelBundleModule (Lqli;) untouched.
+    pb_on_receive = f'{PIXEL_BUNDLE_RECEIVER}->onReceive({CONTEXT}Landroid/content/Intent;)V'
+    c_pb, ins_pb = body(dl, pb_on_receive)
+    if check('pixel-bundle: onReceive exists', ins_pb is not None, pb_on_receive):
+        pb_af = method_access_flags(dl, pb_on_receive) or 0
+        check('pixel-bundle: onReceive is public non-static',
+              (pb_af & 0x1) == 0x1 and not (pb_af & 0x8), f'af={hex(pb_af)}')
+        check('pixel-bundle: onReceive register count matches pin',
+              c_pb['registers'] == E['pixel_bundle_on_receive_registers'],
+              f"got {c_pb['registers']}")
+        check('pixel-bundle: onReceive has no try blocks',
+              c_pb['tries_size'] == 0, f"tries={c_pb['tries_size']}")
+
+        sdk_reads = [i for i, (_pc, n_, a_) in enumerate(ins_pb)
+                     if n_ == 'sget' and 'Landroid/os/Build$VERSION;->SDK_INT:I' in (a_ or '')]
+        manuf_reads = [i for i, (_pc, n_, a_) in enumerate(ins_pb)
+                       if n_ == 'sget-object' and 'Landroid/os/Build;->MANUFACTURER:Ljava/lang/String;' in (a_ or '')]
+        ok_reads = (
+            check('pixel-bundle: one SDK_INT read in onReceive', len(sdk_reads) == 1, str(len(sdk_reads))) and
+            check('pixel-bundle: one MANUFACTURER read in onReceive', len(manuf_reads) == 1, str(len(manuf_reads)))
+        )
+        if ok_reads and check('pixel-bundle: SDK_INT precedes MANUFACTURER', sdk_reads[0] < manuf_reads[0]):
+            si, mi = sdk_reads[0], manuf_reads[0]
+            sdk_reg = regs(ins_pb[si][2])[0]
+            manuf_reg = regs(ins_pb[mi][2])[0]
+            min_sdks = [i for i in range(si + 1, mi)
+                        if ins_pb[i][1].startswith('const') and literal_of(ins_pb[i][2]) == E['pixel_bundle_min_sdk']]
+            if check('pixel-bundle: one min SDK constant before MANUFACTURER', len(min_sdks) == 1, str(len(min_sdks))):
+                min_sdk_reg = regs(ins_pb[min_sdks[0]][2])[0]
+                sdk_branches = [i for i in range(si + 1, mi)
+                                if ins_pb[i][1] == 'if-lt' and regs(ins_pb[i][2])[:2] == [sdk_reg, min_sdk_reg]]
+                if check('pixel-bundle: one if-lt SDK gate branch', len(sdk_branches) == 1, str(len(sdk_branches))):
+                    sb = sdk_branches[0]
+                    reject_m = re.search(r'-> (\d+)$', ins_pb[sb][2] or '')
+                    reject_pc = int(reject_m.group(1)) if reject_m else None
+                    check('pixel-bundle: SDK gate branch targets valid pc', reject_pc is not None)
+                    if check('pixel-bundle: manufacturer gate matches expected shape',
+                             mi + 4 < len(ins_pb)
+                             and ins_pb[mi + 1][1] == 'const-string'
+                             and "'Google'" in (ins_pb[mi + 1][2] or '')
+                             and 'Ljava/lang/String;->equals(Ljava/lang/Object;)Z' in (ins_pb[mi + 2][2] or '')
+                             and ins_pb[mi + 3][1] == 'move-result'
+                             and ins_pb[mi + 4][1] == 'if-eqz',
+                             str(ins_pb[mi:mi + 5])):
+                        google_reg = regs(ins_pb[mi + 1][2])[0]
+                        eq_call_regs = set(invoke_regs(ins_pb[mi + 2][2]))
+                        eq_reg = regs(ins_pb[mi + 3][2])[0]
+                        mb_regs = regs(ins_pb[mi + 4][2])[:1]
+                        mb_target_m = re.search(r'-> (\d+)$', ins_pb[mi + 4][2] or '')
+                        mb_target_pc = int(mb_target_m.group(1)) if mb_target_m else None
+                        check('pixel-bundle: String.equals compares MANUFACTURER and Google',
+                              eq_call_regs == {manuf_reg, google_reg} and mb_regs == [eq_reg],
+                              f'{eq_call_regs} vs {{{manuf_reg}, {google_reg}}}, branch={mb_regs}')
+                        check('pixel-bundle: manufacturer gate shares reject target',
+                              mb_target_pc == reject_pc,
+                              f'{mb_target_pc} vs {reject_pc}')
+                        mb = mi + 4
+                        if check('pixel-bundle: null-action guard follows manufacturer gate',
+                                 mb + 3 < len(ins_pb)
+                                 and 'Landroid/content/Intent;->getAction()Ljava/lang/String;' in (ins_pb[mb + 1][2] or '')
+                                 and ins_pb[mb + 2][1] == 'move-result-object'
+                                 and ins_pb[mb + 3][1] == 'if-eqz'):
+                            act_reg = regs(ins_pb[mb + 2][2])[0]
+                            act_branch_regs = regs(ins_pb[mb + 3][2])[:1]
+                            act_target_m = re.search(r'-> (\d+)$', ins_pb[mb + 3][2] or '')
+                            act_target_pc = int(act_target_m.group(1)) if act_target_m else None
+                            check('pixel-bundle: null-action guard tests getAction() and targets reject pc',
+                                  act_branch_regs == [act_reg] and act_target_pc == reject_pc,
+                                  f'{act_branch_regs} == [{act_reg}], {act_target_pc} == {reject_pc}')
+                    reject_logs = [pc for pc, n_, a_ in ins_pb
+                                   if n_ == 'const-string' and "'Rejected the broadcast. action:%s'" in (a_ or '')]
+                    check('pixel-bundle: reject log sits at or after reject target',
+                          len(reject_logs) == 1 and reject_pc is not None and reject_logs[0] >= reject_pc,
+                          f'logs={reject_logs}, reject_pc={reject_pc}')
+
+        for act in ('com.google.android.apps.pixel.bundle.action.THEME_ADDED',
+                    'com.google.android.apps.pixel.bundle.action.THEME_REMOVED'):
+            check(f'pixel-bundle: onReceive handles {act.rsplit(".", 1)[-1]}',
+                  any(n_ == 'const-string' and f"'{act}'" in (a_ or '') for _pc, n_, a_ in ins_pb))
+        check('pixel-bundle: onReceive touches theme and backup prefs (0x7f1409e7 / 0x7f140abe)',
+              any(literal_of(a_) == 0x7f1409e7 for _pc, _n, a_ in ins_pb) and
+              any(literal_of(a_) == 0x7f140abe for _pc, _n, a_ in ins_pb))
+        check('pixel-bundle: onReceive calls Lpda;->a()V',
+              any('Lpda;->a()V' in (a_ or '') for _pc, _n, a_ in ins_pb))
+        check('pixel-bundle: onReceive calls Lmgw;->R(Lqpn;)Z',
+              any(f"Lmgw;->R({B['store']})Z" in (a_ or '') for _pc, _n, a_ in ins_pb))
+
+    check('pixel-bundle: Lpda;->a()V reset notifier exists',
+          body(dl, 'Lpda;->a()V')[1] is not None)
+    check('pixel-bundle: Lmgw;->R(Lqpn;)Z theme check exists',
+          body(dl, f"Lmgw;->R({B['store']})Z")[1] is not None)
+    _c_env, ins_env = body(dl, 'Lryv;-><clinit>()V')
+    check('pixel-bundle: Lryv;-><clinit> still lists customizationbundle package',
+          ins_env is not None and
+          any("'com.google.android.apps.pixel.customizationbundle'" in (a_ or '')
+              for _pc, _n, a_ in ins_env))
+
+    if apk is None:
+        check.skip('pixel-bundle: manifest receiver & theme preference ids verified',
+                   'no APK given; pass one as the second argument to check resource ids')
+    else:
+        try:
+            import zipfile
+            import arsc
+            import axml
+            with zipfile.ZipFile(apk) as zf:
+                table_pb = arsc.load(zf.read('resources.arsc'))
+                check('pixel-bundle: 0x7f1409e7 resolves to additional_keyboard_theme',
+                      str(table_pb.value(0x7f1409e7)) == 'additional_keyboard_theme',
+                      f'reads {table_pb.value(0x7f1409e7)!r}')
+                check('pixel-bundle: 0x7f140abe resolves to pixel_bundle_backup_theme',
+                      str(table_pb.value(0x7f140abe)) == 'pixel_bundle_backup_theme',
+                      f'reads {table_pb.value(0x7f140abe)!r}')
+                manifest_events = list(axml.parse(zf.read('AndroidManifest.xml')))
+            pb_perm = [at for _d, tag, at in manifest_events
+                       if tag == 'permission' and
+                       at.get('name') == 'com.google.android.inputmethod.latin.pixelbundle.RECEIVER']
+            pb_recv = [at for _d, tag, at in manifest_events
+                       if tag == 'receiver' and
+                       at.get('name') == 'com.google.android.libraries.inputmethod.pixelbundle.PixelBundleBroadcastReceiver']
+            check('pixel-bundle: manifest permission uses signature|knownSigner (0x8000002)',
+                  len(pb_perm) == 1 and pb_perm[0].get('protectionLevel') == '0x8000002',
+                  str(pb_perm))
+            check('pixel-bundle: manifest receiver is exported and permission-gated',
+                  len(pb_recv) == 1 and pb_recv[0].get('exported') == 'true' and
+                  pb_recv[0].get('permission') == 'com.google.android.inputmethod.latin.pixelbundle.RECEIVER',
+                  str(pb_recv))
+        except Exception as exc:
+            check('pixel-bundle: manifest receiver & theme preference ids verified', False,
+                  f'could not read APK {apk}: {exc}')
 
     # ---- modern keypress haptics
     #

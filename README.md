@@ -297,6 +297,20 @@ the full emoji picker stays usable. Free-text Emoji Kitchen search and on-device
 still depend on server-delivered MDD or AICore assets and degrade cleanly without crashing. **Off
 by default.**
 
+## Pixel Theme Bundle
+
+Removes the Android 16 (`SDK_INT >= 36`) and `Build.MANUFACTURER == "Google"` checks from
+`PixelBundleBroadcastReceiver` so `THEME_ADDED` and `THEME_REMOVED` broadcasts can back up, clear,
+and restore Gboard's custom theme (`additional_keyboard_theme` / `pixel_bundle_backup_theme`) and
+trigger an input-view reset on non-Pixel or pre-Android 16 devices.
+
+Receiving live theme broadcasts still requires the external
+`com.google.android.apps.pixel.customizationbundle` app to be installed and signed by a certificate
+accepted by the receiver's `signature|knownSigner` permission (`pixelbundle.RECEIVER`, which
+[Install as Gboard clone](#install-as-gboard-clone) renames to
+`dev.jz6.flexboard.pixelbundle.RECEIVER`); Flexboard leaves the manifest permission intact and does
+not force outbound `PixelBundleModule` gRPC calls. **Off by default.**
+
 ## Enable Rambler
 
 Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;

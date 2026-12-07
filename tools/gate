@@ -185,6 +185,9 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     emoji_browse_out="$work_dir/emoji-kitchen-browse.apk"
     lane "driver +emoji-browse" ./gradlew :driver:run -q \
         --args="$apk_path $FLEXBOARD_BUNDLE $emoji_browse_out +Emoji Kitchen Browse"
+    pixel_bundle_out="$work_dir/pixel-theme-bundle.apk"
+    lane "driver +pixel-bundle" ./gradlew :driver:run -q \
+        --args="$apk_path $FLEXBOARD_BUNDLE $pixel_bundle_out +Pixel Theme Bundle"
 
     # The driver proves the patches *apply*. It writes a dex and never loads one, so a method ART
     # would reject at class load passes it without complaint -- that is exactly what shipped twice.
@@ -220,6 +223,11 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     else
         skip "verify +emoji-browse" "the +emoji-browse driver run produced no APK"
     fi
+    if [ -e "$pixel_bundle_out" ]; then
+        lane "verify +pixel-bundle" python3 tools/apk/verify.py "$pixel_bundle_out" --changed-from gboard-apk
+    else
+        skip "verify +pixel-bundle" "the +pixel-bundle driver run produced no APK"
+    fi
 
     # And that each opt-in patch changed anything at all. `verify` checks what was emitted; it
     # cannot notice that nothing was, and an emission that produces nothing applies cleanly and
@@ -241,10 +249,15 @@ if [ "${bundle_ready:-0}" = 1 ]; then
     else
         skip "emoji-browse emits" "needs both the defaults and the +emoji-browse build"
     fi
+    if [ -e "$pixel_bundle_out" ] && [ -e "$patched_out" ]; then
+        lane "pixel-bundle emits" python3 tools/apk/verify.py "$pixel_bundle_out" --differs-from "$patched_out"
+    else
+        skip "pixel-bundle emits" "needs both the defaults and the +pixel-bundle build"
+    fi
 elif [ -n "${bundle_error:-}" ]; then
     # Asked for and unusable: one lane fails so the gate does, and the rest say why they did not run.
     fail_lane "bundle" "$bundle_error"
-    for name in "driver" "driver +crash" "driver +offline" "driver +emoji-browse" "verify" "provider guard" "verify +crash" "verify +offline" "verify +emoji-browse" "crash emits" "offline emits" "emoji-browse emits"; do
+    for name in "driver" "driver +crash" "driver +offline" "driver +emoji-browse" "driver +pixel-bundle" "verify" "provider guard" "verify +crash" "verify +offline" "verify +emoji-browse" "verify +pixel-bundle" "crash emits" "offline emits" "emoji-browse emits" "pixel-bundle emits"; do
         skip "$name" "FLEXBOARD_BUNDLE is set but unusable"
     done
 elif [ -n "${stale_reason:-}" ]; then
@@ -252,27 +265,33 @@ elif [ -n "${stale_reason:-}" ]; then
     skip "driver +crash" "$stale_reason"
     skip "driver +offline" "$stale_reason"
     skip "driver +emoji-browse" "$stale_reason"
+    skip "driver +pixel-bundle" "$stale_reason"
     skip "verify" "needs a bundle built from this tree"
     skip "provider guard" "needs a bundle built from this tree"
     skip "verify +crash" "$stale_reason"
     skip "verify +offline" "$stale_reason"
     skip "verify +emoji-browse" "$stale_reason"
+    skip "verify +pixel-bundle" "$stale_reason"
     skip "crash emits" "$stale_reason"
     skip "offline emits" "$stale_reason"
     skip "emoji-browse emits" "$stale_reason"
+    skip "pixel-bundle emits" "$stale_reason"
 else
     skip "driver" "set FLEXBOARD_BUNDLE to a built .mpp to execute the patches (gh run download --name patches-bundle)"
     skip "driver +crash" "set FLEXBOARD_BUNDLE to a built .mpp"
     skip "driver +offline" "set FLEXBOARD_BUNDLE to a built .mpp"
     skip "driver +emoji-browse" "set FLEXBOARD_BUNDLE to a built .mpp"
+    skip "driver +pixel-bundle" "set FLEXBOARD_BUNDLE to a built .mpp"
     skip "verify" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "provider guard" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "verify +crash" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "verify +offline" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "verify +emoji-browse" "needs the driver's output; set FLEXBOARD_BUNDLE"
+    skip "verify +pixel-bundle" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "crash emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "offline emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
     skip "emoji-browse emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
+    skip "pixel-bundle emits" "needs the driver's output; set FLEXBOARD_BUNDLE"
 fi
 
 if [ "$run_resources" -eq 0 ]; then
