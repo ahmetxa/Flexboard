@@ -291,6 +291,7 @@ EXPECTED = {
     'custom_sticker_corpus_registers': 10,
     'custom_sticker_corpus_tries': 1,
     'custom_sticker_available_status': 3,
+    'custom_sticker_module_def_registers': 11,
 }
 
 # --------------------------------------------------------------------------- dex helpers
@@ -2996,12 +2997,45 @@ def run(dl, apk=None):
 
     _c_iuz, ins_iuz = body(dl, f'Liuz;->getModuleDef({CONTEXT})Lqaz;')
     if check('custom-sticker: Liuz;->getModuleDef exists', ins_iuz is not None):
+        iuz_af = method_access_flags(dl, f'Liuz;->getModuleDef({CONTEXT})Lqaz;') or 0
+        check('custom-sticker: Liuz;->getModuleDef is public non-static',
+              (iuz_af & 0x1) == 0x1 and not (iuz_af & 0x8), f'af={hex(iuz_af)}')
+        check('custom-sticker: Liuz;->getModuleDef register count matches pin',
+              _c_iuz['registers'] == E['custom_sticker_module_def_registers'],
+              f"got {_c_iuz['registers']}")
+        check('custom-sticker: Liuz;->getModuleDef has no try blocks',
+              _c_iuz['tries_size'] == 0, f"tries={_c_iuz['tries_size']}")
         check('custom-sticker: Liuz reads Livh;->b, Livh;->c, Livg;->b, Lhxe;, and corpus provider',
               any('Livh;->b:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
               any('Livh;->c:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
               any('Livg;->b:Lpwf;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
               any('Lhxe;-><init>(I)V' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
               any(string_of(a_) == 'expression_corpus_selector_provider' for _pc, _n, a_ in ins_iuz))
+        h_calls = [i for i, (_pc, n_, a_) in enumerate(ins_iuz)
+                   if n_.startswith('invoke') and 'Lqaq;->h([Lqfh;)V' in (a_ or '')]
+        if check('custom-sticker: Liuz calls Lqaq;->h([Lqfh;)V once', len(h_calls) == 1, str(h_calls)):
+            hc_i = h_calls[0]
+            unlocked_reads = [i for i in range(hc_i)
+                              if ins_iuz[i][1] == 'sget-object' and 'Lpdf;->b:Lqfh;' in (ins_iuz[i][2] or '')]
+            adult_reads = [i for i in range(hc_i)
+                           if ins_iuz[i][1] == 'sget-object' and 'Lmtd;->d:Lqfh;' in (ins_iuz[i][2] or '')]
+            if check('custom-sticker: Liuz reads Lpdf;->b once before Lmtd;->d once',
+                     len(unlocked_reads) == 1 and len(adult_reads) == 1 and
+                     unlocked_reads[0] < adult_reads[0]):
+                ai = adult_reads[0]
+                check('custom-sticker: Liuz stores Lmtd;->d with aput-object',
+                      ai + 1 < hc_i and ins_iuz[ai + 1][1] == 'aput-object',
+                      str(ins_iuz[ai + 1] if ai + 1 < len(ins_iuz) else None))
+
+    _c_qaq_h, ins_qaq_h = body(dl, 'Lqaq;->h([Lqfh;)V')
+    check('custom-sticker: Lqaq;->h deduplicates components via Lwim;->o',
+          ins_qaq_h is not None and
+          any('Lwim;->o([Ljava/lang/Object;)Lwim;' in (a_ or '') for _pc, _n, a_ in ins_qaq_h))
+    _c_mtd, ins_mtd = body(dl, 'Lmtd;-><clinit>()V')
+    check('custom-sticker: Lmtd;-><clinit> registers AdultAccount for Lmtd;->d',
+          ins_mtd is not None and
+          any('Lmtd;->d:Lqfh;' in (a_ or '') for _pc, _n, a_ in ins_mtd) and
+          any(string_of(a_) == 'AdultAccount' for _pc, _n, a_ in ins_mtd))
 
     _c_hxe, ins_hxe = body(dl, 'Lhxe;->test(Ljava/lang/Object;)Z')
     check('custom-sticker: Lhxe;->test delegates to Lmlb;->y(Lmjw;)Z',

@@ -27,6 +27,16 @@ import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
 import dev.jz6.flexboard.patches.shared.opcodeName
 import dev.jz6.flexboard.patches.shared.sole
 import dev.jz6.flexboard.patches.shared.stringOrNull
+import dev.jz6.flexboard.patches.shared.usesField
+
+private const val MODULE_PROVIDER_CLASS = "Liuz;"
+private const val MODULE_DEF_CLASS = "Lqaz;"
+private const val MODULE_DEF_METHOD = "$MODULE_PROVIDER_CLASS->getModuleDef($ANDROID_CONTEXT)$MODULE_DEF_CLASS"
+private const val COMPONENT_TAG_CLASS = "Lqfh;"
+private const val SET_REQUIRED_COMPONENTS = "Lqaq;->h([$COMPONENT_TAG_CLASS)V"
+private const val USER_UNLOCKED_COMPONENT = "Lpdf;->b:$COMPONENT_TAG_CLASS"
+private const val ADULT_ACCOUNT_COMPONENT = "Lmtd;->d:$COMPONENT_TAG_CLASS"
+private const val MODULE_DEF_REGISTERS = 11
 
 private const val CORPUS_VIEW_MODEL_CLASS = "Liwz;"
 private const val METRICS_CLASS = "Lpya;"
@@ -49,6 +59,13 @@ private const val CORPUS_ITEM_REGISTERS = 10
 private const val AVAILABLE_STATUS = 3
 private const val STUB_STATUS = 1
 
+private fun customStickerModuleDefFingerprint() = Fingerprint(
+    definingClass = MODULE_PROVIDER_CLASS,
+    name = "getModuleDef",
+    parameters = listOf(ANDROID_CONTEXT),
+    returnType = MODULE_DEF_CLASS,
+)
+
 private fun customStickerCorpusItemFingerprint() = Fingerprint(
     definingClass = CORPUS_VIEW_MODEL_CLASS,
     name = "a",
@@ -70,7 +87,11 @@ private fun customStickerCorpusItemFingerprint() = Fingerprint(
  *   omits `custom_sticker` in stock Gboard, which would otherwise drop `Livg;->b` from the
  *   expression navbar even with `enable_custom_sticker_tab` enabled.
  * - `Liuz;->getModuleDef` uses `Lhxe(12)` (`Lmlb;->y(Lmjw;)Z`), which already allows normal
- *   touch input (`!= VK_OVER_STYLUS`).
+ *   touch input (`!= VK_OVER_STYLUS`), and requires `Lmtd;->d` (`AdultAccount`), which resigned
+ *   builds never receive because GMS `GoogleAuth.API` fails with `DEVELOPER_ERROR` inside
+ *   `AccountsStatusCheckerModule` (`Lmto;`). Replacing `Lmtd;->d` with `Lpdf;->b`
+ *   (`IMS_UserUnlocked`, already in the same `[Lqfh;` array and deduplicated by `Lwim;->o`)
+ *   removes the `AdultAccount` blocker without spoofing `AdultAccount` globally.
  * - `Liwz;->a` (`CustomStickerCorpusItemViewModel.getExpressionCorpusItem`) hides the tab when
  *   either the Room-backed deprecation preference `hide_custom_sticker_tab` (`Livb;`) is `true`
  *   or `PackageManager.getPackageInfo("com.google.android.apps.pixel.creativeassistant", 0)` is
@@ -108,8 +129,55 @@ val customStickerTabPatch = bytecodePatch(
             "custom_sticker_tab_locales",
         )
 
+        customStickerModuleDefFingerprint().method.dropAdultAccountComponentGate()
         customStickerCorpusItemFingerprint().method.allowCustomStickerTabWithoutMythweaver()
     }
+}
+
+private fun MutableMethod.dropAdultAccountComponentGate() {
+    check(AccessFlags.PUBLIC.isSet(accessFlags)) {
+        "$MODULE_DEF_METHOD is no longer public"
+    }
+    check(!AccessFlags.STATIC.isSet(accessFlags)) {
+        "$MODULE_DEF_METHOD is unexpectedly static"
+    }
+    assertRegisterCount(MODULE_DEF_REGISTERS, MODULE_DEF_METHOD)
+    val impl = implementation ?: error("$MODULE_DEF_METHOD has no implementation")
+    check(impl.tryBlocks.isEmpty()) {
+        "$MODULE_DEF_METHOD unexpectedly has try blocks"
+    }
+
+    val body = instructions.toList()
+    val setComponentsIndex = body.indexOfSoleCall(SET_REQUIRED_COMPONENTS, MODULE_DEF_METHOD)
+    val userUnlockedIndex = (0 until setComponentsIndex)
+        .filter { index ->
+            body[index].opcodeName() == "SGET_OBJECT" && body[index].usesField(USER_UNLOCKED_COMPONENT)
+        }
+        .sole {
+            "Expected one $USER_UNLOCKED_COMPONENT sget-object before $SET_REQUIRED_COMPONENTS in " +
+                "$MODULE_DEF_METHOD, found $it"
+        }
+    val adultAccountIndex = (userUnlockedIndex + 1 until setComponentsIndex)
+        .filter { index ->
+            body[index].opcodeName() == "SGET_OBJECT" && body[index].usesField(ADULT_ACCOUNT_COMPONENT)
+        }
+        .sole {
+            "Expected one $ADULT_ACCOUNT_COMPONENT sget-object between $USER_UNLOCKED_COMPONENT and " +
+                "$SET_REQUIRED_COMPONENTS in $MODULE_DEF_METHOD, found $it"
+        }
+    val tagReg = body[adultAccountIndex].destinationRegisterOrNull()
+        ?: error("$MODULE_DEF_METHOD $ADULT_ACCOUNT_COMPONENT read has no destination register")
+    check(tagReg in 0..255) {
+        "$MODULE_DEF_METHOD component register v$tagReg exceeds 8-bit sget-object range"
+    }
+    check(
+        adultAccountIndex + 1 < setComponentsIndex &&
+            body[adultAccountIndex + 1].opcodeName() == "APUT_OBJECT",
+    ) {
+        "$MODULE_DEF_METHOD no longer stores $ADULT_ACCOUNT_COMPONENT with aput-object"
+    }
+
+    replaceInstruction(adultAccountIndex, "sget-object v$tagReg, $USER_UNLOCKED_COMPONENT")
 }
 
 private fun MutableMethod.allowCustomStickerTabWithoutMythweaver() {
