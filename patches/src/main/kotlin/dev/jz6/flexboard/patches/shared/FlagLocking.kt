@@ -25,7 +25,7 @@ private const val LOCKED_FLAGS_CLASS = "Ldev/jz6/flexboard/extension/flags/Locke
 private const val LOCK_FLAG = "$LOCKED_FLAGS_CLASS->lock(Ljava/lang/String;)V"
 private const val IS_FLAG_LOCKED = "$LOCKED_FLAGS_CLASS->isLocked(Ljava/lang/String;)Z"
 private const val OBJECTS_DEEP_EQUALS =
-    "Lj\${'$'}/util/Objects;->deepEquals(Ljava/lang/Object;Ljava/lang/Object;)Z"
+    "Lj${'$'}/util/Objects;->deepEquals(Ljava/lang/Object;Ljava/lang/Object;)Z"
 private const val FLAG_ALREADY_CREATED_PREFIX = "Flag ["
 private const val FLAG_RESET_DISALLOWED_PREFIX = "Resetting default value is disallowed ["
 
