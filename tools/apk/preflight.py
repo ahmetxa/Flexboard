@@ -275,6 +275,9 @@ EXPECTED = {
     'flag_impl_clinit_registers': 1,
     'flag_impl_set_registers': 4,
     'flag_impl_set_ins': 3,
+    'flag_impl_set_default_registers': 8,
+    'flag_impl_set_default_ins': 3,
+    'flag_impl_set_default_tries': 2,
     'locked_stock_true_flags': [
         'config_agentic_dictation',
         'config_translate',
@@ -3575,6 +3578,60 @@ def run(dl, apk=None):
         check('flag lock: setter immediately branches with if-ne',
               len(ins) >= 2 and ins[1][1] == 'if-ne',
               str(ins[1] if len(ins) >= 2 else None))
+
+    flag_lazy_xml_field = f'{flag_impl}->k:Z'
+    lazy_xml_af = field_access_flags(dl, flag_lazy_xml_field)
+    check('flag lock: lazy-xml field exists on flag impl and is non-static',
+          lazy_xml_af is not None and not (lazy_xml_af & 0x8), f'af={lazy_xml_af}')
+
+    set_default_desc = f'{flag_impl}->n(Ljava/lang/Object;Z)Z'
+    c, ins = body(dl, set_default_desc)
+    if check('flag lock: default setter exists', ins is not None, set_default_desc):
+        check('flag lock: default setter register count',
+              c['registers'] == E['flag_impl_set_default_registers'],
+              f'got {c["registers"]}')
+        check('flag lock: default setter ins count',
+              c['ins'] == E['flag_impl_set_default_ins'],
+              f'got {c["ins"]}')
+        check('flag lock: default setter try count',
+              c['tries_size'] == E['flag_impl_set_default_tries'],
+              f'tries={c["tries_size"]}')
+        maf = method_access_flags(dl, set_default_desc)
+        check('flag lock: default setter is non-static',
+              maf is not None and not (maf & 0x8), f'af={maf}')
+        check('flag lock: default setter opens with Flag [ / Resetting default constants',
+              len(ins) > 10 and
+              ins[0][1] == 'const-string' and
+              string_of(ins[0][2]) == 'Flag [' and
+              regs(ins[0][2])[:1] == [0] and
+              string_of(ins[1][2]) == 'Resetting default value is disallowed [')
+        de_calls = [i for i, (_pc, n_, a_) in enumerate(ins)
+                    if n_.startswith('invoke') and
+                    'Lj$/util/Objects;->deepEquals(Ljava/lang/Object;Ljava/lang/Object;)Z' in (a_ or '')]
+        if check('flag lock: one Objects.deepEquals call in default setter',
+                 len(de_calls) == 1 and de_calls[0] > 1, str(de_calls)):
+            de_i = de_calls[0]
+            check('flag lock: if-eqz guards Objects.deepEquals',
+                  ins[de_i - 1][1] == 'if-eqz', ins[de_i - 1][1])
+            aput_m = re.search(r'-> (\d+)$', ins[de_i - 1][2] or '')
+            aput_pc = int(aput_m.group(1)) if aput_m else None
+            aput_i = next((i for i, (pc_, _n, _a) in enumerate(ins) if pc_ == aput_pc), None)
+            if check('flag lock: initial default branch targets aput-object',
+                     aput_i is not None and ins[aput_i][1] == 'aput-object'):
+                me_i = next((i for i in range(de_i + 1, aput_i)
+                             if ins[i][1] == 'monitor-exit'), None)
+                if check('flag lock: monitor-exit sits between deepEquals and aput-object',
+                         me_i is not None and de_i + 4 < me_i):
+                    me_pc = ins[me_i][0]
+                    check('flag lock: isLazyXml branch targets monitor-exit',
+                          ins[de_i + 4][1] == 'if-nez' and
+                          re.search(rf'-> {me_pc}$', ins[de_i + 4][2] or '') is not None)
+                    ret_m = re.search(r'-> (\d+)$', ins[me_i + 1][2] or '')
+                    ret_pc = int(ret_m.group(1)) if ret_m else None
+                    ret_i = next((i for i, (pc_, _n, _a) in enumerate(ins) if pc_ == ret_pc), None)
+                    check('flag lock: monitor-exit jumps to return',
+                          ins[me_i + 1][1].startswith('goto') and
+                          ret_i is not None and ins[ret_i][1] == 'return')
 
     for flag in E['locked_stock_true_flags']:
         owner = find_string_holder(dl, flag)
