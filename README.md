@@ -343,6 +343,24 @@ on-device SBG and Speech Enhancement still require compatible Google TTS and AIC
 without them fall back to S3 dictation when online and Assistant voice typing is available. **Off
 by default.**
 
+## Writing Tools
+
+Unlocks Gboard's server-backed Writing Tools (Proofread, Rewrite styles, and Writing Tools v2 open
+prompt via `WRITING_TOOLS_V2_BACKEND_TYPE_GBOARD_SERVER` / `GenAiGrpcClient`) without enabling
+on-device AICore / SAPI inference (`enable_on_device_proofread` and `enable_ai_core_llm` remain off
+and are not bundled because `com.google.android.aicore` requires system-signed caller access and has
+no local TFLite/MDD fallback).
+
+It enables and locks `enable_writing_tools_v2`, `writing_helper`, `writing_tools`,
+`writing_tools_enable_stable_entrance`, `enable_writing_tools_for_minors` (which bypasses GMS
+`GoogleAuth.API` minors/account checks on resigned builds), and `enable_writing_tools_v2_on_toolbar`,
+sets `writing_helper_supported_language_tags` to `*`, and locks `writing_tools_v2_backend_type`
+(`1`, `GBOARD_SERVER`), `config_proofread`, `writing_tools_v2_enable_prompt_download`,
+`writing_tools_enable_hybrid`, `writing_tools_v2_enable_multi_role_prompt`, and
+`writing_tools_v2_enable_screenshot_context` at their safe stock defaults. Live Proofread and
+Rewrite results depend on Google's `ImagenService` endpoint accepting requests from a resigned
+build. **Off by default.**
+
 ## Enable Rambler
 
 Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;

@@ -280,6 +280,7 @@ EXPECTED = {
     'flag_impl_set_default_tries': 2,
     'locked_stock_true_flags': [
         'config_agentic_dictation',
+        'config_proofread',
         'config_translate',
         'enable_jetson_in_toolbar',
         'filter_rambler_contributed_input_view_session',
@@ -303,6 +304,22 @@ EXPECTED = {
         'disable_advanced_features_in_smart_dictation',
         'support_sd_on_all_imes',
         'enable_speech_enhancement_for_multilang_users',
+    ),
+    'writing_tools_isolated_flags': (
+        'writing_helper',
+        'writing_tools',
+        'writing_tools_enable_stable_entrance',
+        'enable_writing_tools_for_minors',
+        'enable_writing_tools_v2_on_toolbar',
+    ),
+    'writing_tools_release_off_flags': (
+        'enable_writing_tools_v2',
+    ),
+    'writing_tools_locked_stock_false_flags': (
+        'writing_tools_v2_enable_prompt_download',
+        'writing_tools_enable_hybrid',
+        'writing_tools_v2_enable_multi_role_prompt',
+        'writing_tools_v2_enable_screenshot_context',
     ),
 }
 
@@ -3408,6 +3425,140 @@ def run(dl, apk=None):
         except Exception as exc:
             check('smart-dictation: voice preference resource strings verified', False,
                   f'could not read APK {apk}: {exc}')
+
+    # ---- writing tools (server-backed v2 / GenAiGrpcClient)
+    #
+    # WritingToolsPatch enables Gboard's server-backed Writing Tools (Proofread, Rewrite styles,
+    # and Writing Tools v2 open prompt via GBOARD_SERVER / GenAiGrpcClient) without enabling
+    # on-device AICore / SAPI inference.
+    wt_src = os.path.join(os.path.dirname(__file__), '..', '..', 'patches', 'src', 'main',
+                          'kotlin', 'dev', 'jz6', 'flexboard', 'patches', 'features',
+                          'writingtools', 'WritingToolsPatch.kt')
+    if os.path.exists(wt_src):
+        with open(wt_src, encoding='utf-8') as source:
+            wt_text = source.read()
+        wt_calls = declared_flag_calls(wt_text)
+        wt_str_calls = declared_string_flag_calls(wt_text)
+    else:
+        wt_calls = []
+        wt_str_calls = []
+
+    check('writing-tools: WritingToolsPatch has one forceFlagsOn call', len(wt_calls) == 1,
+          f'{len(wt_calls)} forceFlagsOn calls')
+    if wt_calls:
+        wt_forced, wt_isolated = wt_calls[0]
+        expected_wt_forced = (
+            set(E['writing_tools_isolated_flags']) | set(E['writing_tools_release_off_flags'])
+        )
+        check('writing-tools: forced boolean flags match pin',
+              wt_forced == expected_wt_forced,
+              f'got {sorted(wt_forced)}')
+        check('writing-tools: isolated boolean flags match pin',
+              wt_isolated == set(E['writing_tools_isolated_flags']),
+              f'got {sorted(wt_isolated)}')
+
+    check('writing-tools: WritingToolsPatch has one forceStringFlags call', len(wt_str_calls) == 1,
+          f'{len(wt_str_calls)} forceStringFlags calls')
+    if wt_str_calls:
+        wt_str_map, wt_str_isolated = wt_str_calls[0]
+        check('writing-tools: string flag call targets writing_helper_supported_language_tags -> *',
+              wt_str_map == {'writing_helper_supported_language_tags': '*'},
+              f'got {wt_str_map}')
+        check('writing-tools: string flag is not isolated',
+              not wt_str_isolated,
+              f'isolated={sorted(wt_str_isolated)}')
+
+    for flag in E['writing_tools_release_off_flags']:
+        owner = find_string_holder(dl, flag)
+        if owner and owner not in holder_cache:
+            _ch, holder_cache[owner] = body(dl, f'{owner}-><clinit>()V')
+        hins = holder_cache.get(owner)
+        if check(f'writing-tools: {flag} holder is locatable', hins is not None, str(owner)):
+            idx = next((i for i, (_pc, n_, a_) in enumerate(hins)
+                        if n_.startswith('const-string') and string_of(a_) == flag), None)
+            if check(f'writing-tools: {flag} literal appears in <clinit>', idx is not None):
+                rel_factory = f"{B['flag_store']}->m(Ljava/lang/String;Z)Lodi;"
+                name_reg = regs(hins[idx][2])[:1]
+                call_i = next((j for j in range(idx + 1, min(idx + 6, len(hins)))
+                               if hins[j][1].startswith('invoke-static') and
+                               rel_factory in (hins[j][2] or '') and
+                               invoke_regs(hins[j][2])[:1] == name_reg), None)
+                if check(f'writing-tools: {flag} uses release-off factory Lodl;->m',
+                         call_i is not None):
+                    bool_reg = invoke_regs(hins[call_i][2])[1]
+                    const_i = next((j for j in range(call_i - 1, -1, -1)
+                                    if not hins[j][1].startswith(READS_FIRST_OPERAND) and
+                                    regs(hins[j][2])[:1] == [bool_reg]), None)
+                    check(f'writing-tools: {flag} passes allowOverride=1 to Lodl;->m',
+                          const_i is not None and
+                          hins[const_i][1].startswith('const') and
+                          not hins[const_i][1].startswith('const-wide') and
+                          literal_of(hins[const_i][2]) == 1)
+
+    for flag in E['writing_tools_isolated_flags']:
+        owner = find_string_holder(dl, flag)
+        if owner and owner not in holder_cache:
+            _ch, holder_cache[owner] = body(dl, f'{owner}-><clinit>()V')
+        hins = holder_cache.get(owner)
+        layout = flag_layout(hins, flag) if hins else None
+        if check(f'writing-tools: {flag} is locatable', layout is not None, str(owner)):
+            check(f'writing-tools: {flag} defaults to false',
+                  layout['effective'] == 0, f"effective={layout['effective']}")
+            check(f'writing-tools: {flag} requires isolating',
+                  layout['isolate'] is True, f"isolate={layout['isolate']}")
+
+    wt_lang_owner = find_string_holder(dl, 'writing_helper_supported_language_tags')
+    if wt_lang_owner and wt_lang_owner not in holder_cache:
+        _ch, holder_cache[wt_lang_owner] = body(dl, f'{wt_lang_owner}-><clinit>()V')
+    wt_lang_ins = holder_cache.get(wt_lang_owner)
+    wt_lang_layout = (string_flag_layout(wt_lang_ins, 'writing_helper_supported_language_tags')
+                      if wt_lang_ins else None)
+    if check('writing-tools: writing_helper_supported_language_tags is locatable',
+             wt_lang_layout is not None, str(wt_lang_owner)):
+        check('writing-tools: writing_helper_supported_language_tags defaults to en-US',
+              wt_lang_layout['effective'] == 'en-US',
+              f"effective={wt_lang_layout['effective']!r}")
+        check('writing-tools: writing_helper_supported_language_tags does not require isolating',
+              wt_lang_layout['isolate'] is False,
+              f"isolate={wt_lang_layout['isolate']}")
+
+    wt_backend_owner = find_string_holder(dl, 'writing_tools_v2_backend_type')
+    if wt_backend_owner and wt_backend_owner not in holder_cache:
+        _ch, holder_cache[wt_backend_owner] = body(dl, f'{wt_backend_owner}-><clinit>()V')
+    wt_backend_ins = holder_cache.get(wt_backend_owner)
+    if check('writing-tools: writing_tools_v2_backend_type is locatable',
+             wt_backend_ins is not None, str(wt_backend_owner)):
+        b_idx = next((i for i, (_pc, n_, a_) in enumerate(wt_backend_ins)
+                      if n_.startswith('const-string') and
+                      string_of(a_) == 'writing_tools_v2_backend_type'), None)
+        long_factory = f"{B['flag_store']}->c(Ljava/lang/String;J)Lodi;"
+        b_call = next((j for j in range((b_idx or 0) + 1, min((b_idx or 0) + 6, len(wt_backend_ins)))
+                       if b_idx is not None and
+                       wt_backend_ins[j][1].startswith('invoke-static') and
+                       long_factory in (wt_backend_ins[j][2] or '')), None)
+        if check('writing-tools: writing_tools_v2_backend_type calls Lodl;->c', b_call is not None):
+            low_reg = invoke_regs(wt_backend_ins[b_call][2])[1]
+            pair = {low_reg, low_reg + 1}
+            const_j = next((j for j in range(b_call - 1, -1, -1)
+                            if (not wt_backend_ins[j][1].startswith(READS_FIRST_OPERAND) and
+                                regs(wt_backend_ins[j][2])[:1] in ([low_reg], [low_reg + 1])) or
+                            bool(set(wide_pairs(wt_backend_ins[j][1], regs(wt_backend_ins[j][2]))[1]) & pair)),
+                           None)
+            check('writing-tools: writing_tools_v2_backend_type defaults to 1L (GBOARD_SERVER)',
+                  const_j is not None and
+                  wt_backend_ins[const_j][1].startswith('const-wide') and
+                  literal_of(wt_backend_ins[const_j][2]) == 1,
+                  str(wt_backend_ins[const_j] if const_j is not None else None))
+
+    for flag in E['writing_tools_locked_stock_false_flags']:
+        owner = find_string_holder(dl, flag)
+        if owner and owner not in holder_cache:
+            _ch, holder_cache[owner] = body(dl, f'{owner}-><clinit>()V')
+        hins = holder_cache.get(owner)
+        layout = flag_layout(hins, flag) if hins else None
+        if check(f'writing-tools: stock-false flag {flag} is locatable', layout is not None, str(owner)):
+            check(f'writing-tools: {flag} still ships disabled in DEFAULT',
+                  layout['effective'] == 0, f"effective={layout['effective']}")
 
     # ---- modern keypress haptics
     #
