@@ -327,6 +327,22 @@ Room sticker store (`custom_sticker_metadata`), and the action button falls back
 instead of crashing; generating new AI stickers still requires the external Pixel Studio app. **Off
 by default.**
 
+## Smart Dictation
+
+Unlocks Gboard's consolidated in-process Smart Dictation (`NgaExtension`) with S3 cloud fallback and
+removes the `PIXEL_2025_EXPERIENCE` device gate from Speech Enhancement. It isolates, enables, and
+locks `enable_nga`, `enable_advanced_features_in_consolidated_sd_stack`,
+`enable_s3_as_fallback_in_smart_dictation`, `disable_advanced_features_in_smart_dictation` (so
+missing `dictation_feature_split` native libraries and MDD packs are skipped on resigned builds),
+`support_sd_on_all_imes`, and `enable_speech_enhancement_for_multilang_users`, sets
+`asr_enhancement_policy` to `1` (`FALLBACK_ON_LOW_CONFIDENCE`), and overrides the
+`PIXEL_2025_EXPERIENCE` check inside `Lvbx;->e()`.
+
+`com.google.android.tts` and `com.google.android.aicore` version checks remain intact for safety, so
+on-device SBG and Speech Enhancement still require compatible Google TTS and AICore packages; devices
+without them fall back to S3 dictation when online and Assistant voice typing is available. **Off
+by default.**
+
 ## Enable Rambler
 
 Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;

@@ -292,6 +292,15 @@ EXPECTED = {
     'custom_sticker_corpus_tries': 1,
     'custom_sticker_available_status': 3,
     'custom_sticker_module_def_registers': 11,
+    'speech_enhancement_eval_registers': 7,
+    'smart_dictation_flags': (
+        'enable_nga',
+        'enable_advanced_features_in_consolidated_sd_stack',
+        'enable_s3_as_fallback_in_smart_dictation',
+        'disable_advanced_features_in_smart_dictation',
+        'support_sd_on_all_imes',
+        'enable_speech_enhancement_for_multilang_users',
+    ),
 }
 
 # --------------------------------------------------------------------------- dex helpers
@@ -3197,6 +3206,204 @@ def run(dl, apk=None):
                       f'kbd_xml={kbd_xml!r}')
         except Exception as exc:
             check('custom-sticker: resource strings, attr, and keyboard def verified', False,
+                  f'could not read APK {apk}: {exc}')
+
+    # ---- smart dictation & speech enhancement
+    #
+    # SmartDictationPatch unlocks consolidated in-process Smart Dictation (NgaExtension + S3
+    # fallback, skipping the missing dictation_feature_split via Lsbr;->O) and removes the
+    # PIXEL_2025_EXPERIENCE device check from Lvbx;->e()Lsxh; while leaving com.google.android.tts
+    # and com.google.android.aicore version checks intact.
+    sd_src = os.path.join(os.path.dirname(__file__), '..', '..', 'patches', 'src', 'main',
+                          'kotlin', 'dev', 'jz6', 'flexboard', 'patches', 'features',
+                          'smartdictation', 'SmartDictationPatch.kt')
+    if os.path.exists(sd_src):
+        with open(sd_src, encoding='utf-8') as source:
+            sd_calls = declared_flag_calls(source.read())
+    else:
+        sd_calls = []
+    check('smart-dictation: SmartDictationPatch has one forceFlagsOn call', len(sd_calls) == 1,
+          f'{len(sd_calls)} forceFlagsOn calls')
+    if sd_calls:
+        sd_forced, sd_isolated = sd_calls[0]
+        check('smart-dictation: forced flags match pin',
+              sd_forced == set(E['smart_dictation_flags']),
+              f'got {sorted(sd_forced)}')
+        check('smart-dictation: all forced boolean flags are isolated',
+              sd_isolated == sd_forced,
+              f'unisolated={sorted(sd_forced - sd_isolated)}')
+
+    holder_cache = {}
+    for flag in E['smart_dictation_flags']:
+        owner = find_string_holder(dl, flag)
+        if owner and owner not in holder_cache:
+            _ch, holder_cache[owner] = body(dl, f'{owner}-><clinit>()V')
+        hins = holder_cache.get(owner)
+        layout = flag_layout(hins, flag) if hins else None
+        if check(f'smart-dictation: {flag} is locatable', layout is not None, str(owner)):
+            check(f'smart-dictation: {flag} defaults to false',
+                  layout['effective'] == 0, f"effective={layout['effective']}")
+            check(f'smart-dictation: {flag} requires isolating',
+                  layout['isolate'] is True, f"isolate={layout['isolate']}")
+
+    lsbr_owner = find_string_holder(dl, 'asr_enhancement_policy')
+    if lsbr_owner and lsbr_owner not in holder_cache:
+        _cl, holder_cache[lsbr_owner] = body(dl, f'{lsbr_owner}-><clinit>()V')
+    lsbr_ins = holder_cache.get(lsbr_owner)
+    if check('smart-dictation: asr_enhancement_policy is locatable', lsbr_ins is not None, str(lsbr_owner)):
+        pol_idx = next((i for i, (_pc, n_, a_) in enumerate(lsbr_ins)
+                        if n_.startswith('const-string') and string_of(a_) == 'asr_enhancement_policy'),
+                       None)
+        if check('smart-dictation: asr_enhancement_policy literal appears in <clinit>',
+                 pol_idx is not None and pol_idx >= 2 and pol_idx + 2 < len(lsbr_ins)):
+            name_reg = regs(lsbr_ins[pol_idx][2])[:1]
+            call_a = lsbr_ins[pol_idx + 2][2] or ''
+            long_factory = f"{B['flag_store']}->c(Ljava/lang/String;J)Lodi;"
+            check('smart-dictation: Luxo;->a.e precedes asr_enhancement_policy',
+                  lsbr_ins[pol_idx - 2][1] == 'sget-object' and
+                  'Luxo;->a:Luxo;' in (lsbr_ins[pol_idx - 2][2] or '') and
+                  lsbr_ins[pol_idx - 1][1] == 'iget' and
+                  'Luxo;->e:I' in (lsbr_ins[pol_idx - 1][2] or ''))
+            if check('smart-dictation: int-to-long feeds Lodl;->c at pol_idx + 2',
+                     lsbr_ins[pol_idx + 1][1] == 'unop81' and
+                     lsbr_ins[pol_idx + 2][1].startswith('invoke-static') and
+                     long_factory in call_a and
+                     invoke_regs(call_a)[:1] == name_reg):
+                low_reg = invoke_regs(call_a)[1]
+                check('smart-dictation: int-to-long writes low_reg < 256',
+                      regs(lsbr_ins[pol_idx + 1][2])[:1] == [low_reg] and low_reg < 256)
+                pair = {low_reg, low_reg + 1}
+
+                def writes_pair(j):
+                    n_, a_ = lsbr_ins[j][1:]
+                    ops = regs(a_)
+                    _es, wd = wide_pairs(n_, ops)
+                    return (not n_.startswith(READS_FIRST_OPERAND) and bool(ops) and ops[0] in pair) or bool(set(wd) & pair)
+
+                def reads_pair(j):
+                    n_, a_ = lsbr_ins[j][1:]
+                    ops = invoke_regs(a_ or '') if n_.startswith('invoke') else (
+                        regs(a_ or '') if n_.startswith(READS_FIRST_OPERAND) else regs(a_ or '')[1:]
+                    )
+                    es, _wd = wide_pairs(n_, ops)
+                    return bool((set(ops) | set(es)) & pair)
+
+                nxt_w = next((j for j in range(pol_idx + 3, len(lsbr_ins)) if writes_pair(j)), len(lsbr_ins))
+                later_r = [j for j in range(pol_idx + 3, nxt_w) if reads_pair(j)]
+                check('smart-dictation: asr_enhancement_policy long pair is not read before overwrite',
+                      not later_r, str(later_r))
+
+    se_eval_desc = 'Lvbx;->e()Lsxh;'
+    c_vbx, ins_vbx = body(dl, se_eval_desc)
+    if check('smart-dictation: Lvbx;->e()Lsxh; exists', ins_vbx is not None, se_eval_desc):
+        vbx_af = method_access_flags(dl, se_eval_desc) or 0
+        check('smart-dictation: Lvbx;->e()Lsxh; is public non-static',
+              (vbx_af & 0x1) == 0x1 and not (vbx_af & 0x8), f'af={hex(vbx_af)}')
+        check('smart-dictation: Lvbx;->e()Lsxh; register count matches pin',
+              c_vbx['registers'] == E['speech_enhancement_eval_registers'],
+              f"got {c_vbx['registers']}")
+        check('smart-dictation: Lvbx;->e()Lsxh; has no try blocks',
+              c_vbx['tries_size'] == 0, f"tries={c_vbx['tries_size']}")
+        if check('smart-dictation: Lvbx;->e() opens with Lvbx;->f via Lwbb;->get() and Boolean.booleanValue()',
+                 len(ins_vbx) > 6 and
+                 ins_vbx[0][1] == 'iget-object' and
+                 'Lvbx;->f:Ljava/lang/Object;' in (ins_vbx[0][2] or '')):
+            sup_calls = [i for i in range(6)
+                         if ins_vbx[i][1].startswith('invoke') and
+                         'Lwbb;->get()Ljava/lang/Object;' in (ins_vbx[i][2] or '')]
+            if check('smart-dictation: one Lwbb;->get() in opening of Lvbx;->e()',
+                     len(sup_calls) == 1, str(sup_calls)):
+                sc_i = sup_calls[0]
+                if check('smart-dictation: boolean unboxing sequence matches',
+                         sc_i + 4 < len(ins_vbx) and
+                         ins_vbx[sc_i + 1][1] == 'move-result-object' and
+                         ins_vbx[sc_i + 2][1] == 'check-cast' and
+                         'Ljava/lang/Boolean;' in (ins_vbx[sc_i + 2][2] or '') and
+                         ins_vbx[sc_i + 3][1].startswith('invoke') and
+                         'Ljava/lang/Boolean;->booleanValue()Z' in (ins_vbx[sc_i + 3][2] or '') and
+                         ins_vbx[sc_i + 4][1] == 'move-result'):
+                    mv_i = sc_i + 4
+                    flag_reg = regs(ins_vbx[mv_i][2])[0]
+                    check('smart-dictation: PIXEL_2025_EXPERIENCE flagReg < 16',
+                          flag_reg < PACKED_INVOKE_REGISTER_LIMIT, f'v{flag_reg}')
+                    brs = [i for i in range(mv_i + 1, min(mv_i + 4, len(ins_vbx)))
+                           if ins_vbx[i][1] == 'if-eqz' and regs(ins_vbx[i][2])[:1] == [flag_reg]]
+                    if check('smart-dictation: one if-eqz on PIXEL_2025_EXPERIENCE result',
+                             len(brs) == 1, str(brs)):
+                        br_i = brs[0]
+                        target_m = re.search(r'-> (\d+)$', ins_vbx[br_i][2] or '')
+                        rej_pc = int(target_m.group(1)) if target_m else None
+                        rej_i = next((i for i, (pc_, _n, _a) in enumerate(ins_vbx) if pc_ == rej_pc), None)
+                        check('smart-dictation: if-eqz target emits Lsxf;->c unsupported device reason',
+                              rej_i is not None and
+                              any(string_of(a_) == 'Speech enhancement is disabled because device model is not supported [SD]'
+                                  for _pc, _n, a_ in ins_vbx[rej_i:]) and
+                              any('Lsxf;->c:Lsxf;' in (a_ or '') for _pc, _n, a_ in ins_vbx[rej_i:]))
+                    insert_pc = ins_vbx[mv_i + 1][0]
+                    landing = [i for i, (_pc, n_, a_) in enumerate(ins_vbx)
+                               if (n_.startswith('if-') or n_.startswith('goto')) and
+                               re.search(rf'-> {insert_pc}$', a_ or '')]
+                    check('smart-dictation: nothing branches immediately after PIXEL_2025_EXPERIENCE move-result',
+                          not landing, str(landing))
+        check('smart-dictation: Lvbx;->e() preserves com.google.android.tts and com.google.android.aicore gates',
+              any(string_of(a_) == 'com.google.android.tts' for _pc, _n, a_ in ins_vbx) and
+              any(string_of(a_) == 'com.google.android.aicore' for _pc, _n, a_ in ins_vbx))
+
+    _c_rhf, ins_rhf = body(dl, 'Lrhf;->get()Ljava/lang/Object;')
+    check('smart-dictation: Lrhf;->get() still evaluates PIXEL_2025_EXPERIENCE',
+          ins_rhf is not None and
+          any(string_of(a_) == 'com.google.android.feature.PIXEL_2025_EXPERIENCE'
+              for _pc, _n, a_ in ins_rhf))
+    _c_vbxi, ins_vbxi = body(dl, f'Lvbx;-><init>({CONTEXT}Lsxg;)V')
+    check('smart-dictation: Lvbx;-><init> wires Lrhf into Lvbx;->f',
+          ins_vbxi is not None and
+          any('Lrhf;-><init>' in (a_ or '') for _pc, _n, a_ in ins_vbxi) and
+          any('Lvbx;->f:Ljava/lang/Object;' in (a_ or '') for _pc, _n, a_ in ins_vbxi))
+
+    _c_imv, ins_imv = body(dl, 'Limv;->a()Leqh;')
+    check('smart-dictation: Limv;->a propagates Lsbr;->O into Leqh;->H/I/J',
+          ins_imv is not None and
+          any('Lsbr;->O:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_imv) and
+          any('Leqh;->H:Z' in (a_ or '') for _pc, _n, a_ in ins_imv) and
+          any('Leqh;->I:Z' in (a_ or '') for _pc, _n, a_ in ins_imv) and
+          any('Leqh;->J:Z' in (a_ or '') for _pc, _n, a_ in ins_imv))
+    _c_smzj, ins_smzj = body(dl, 'Lsmz;->j(Leqh;Labxm;)Ljava/lang/Object;')
+    check('smart-dictation: Lsmz;->j guards Lsmi;->a() with Leqh;->H:Z',
+          ins_smzj is not None and
+          any('Leqh;->H:Z' in (a_ or '') for _pc, _n, a_ in ins_smzj) and
+          any('Lsmi;->a()Z' in (a_ or '') for _pc, _n, a_ in ins_smzj))
+    _c_smzi, ins_smzi = body(dl, 'Lsmz;->i(Leqh;Ljava/util/Locale;ZLkql;Lksm;Labxm;)Ljava/lang/Object;')
+    check('smart-dictation: Lsmz;->i checks Lsbr;->M via Ltqb;->o(Z)I',
+          ins_smzi is not None and
+          any('Lsbr;->M:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_smzi) and
+          any('Ltqb;->o(Z)I' in (a_ or '') for _pc, _n, a_ in ins_smzi))
+    _c_ezt, ins_ezt = body(dl, f'Lezt;->d({CONTEXT}Lqvk;)V')
+    check('smart-dictation: Lezt;->d gates AVT and auto-punctuation settings on Lsbr;->R',
+          ins_ezt is not None and
+          any('Lsbr;->R:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_ezt) and
+          any(literal_of(a_) == 0x7f14092b for _pc, n_, a_ in ins_ezt if n_.startswith('const')) and
+          any(literal_of(a_) == 0x7f14092c for _pc, n_, a_ in ins_ezt if n_.startswith('const')))
+
+    if apk is None:
+        check.skip('smart-dictation: voice preference resource strings verified',
+                   'no APK given; pass one as the second argument to check resource ids')
+    else:
+        try:
+            import zipfile
+            import arsc
+            with zipfile.ZipFile(apk) as zf:
+                table_sd = arsc.load(zf.read('resources.arsc'))
+                for rid, expected_val in (
+                    (0x7f14092b, 'enable_enhanced_voice_typing'),
+                    (0x7f14092c, 'enable_enhanced_voice_typing_auto_punctuation'),
+                    (0x7f14092e, 'enable_enhanced_voice_typing_speech_enhancement'),
+                    (0x7f140961, 'enable_voice_input'),
+                ):
+                    check(f'smart-dictation: {hex(rid)} resolves to {expected_val}',
+                          str(table_sd.value(rid)) == expected_val,
+                          f'reads {table_sd.value(rid)!r}')
+        except Exception as exc:
+            check('smart-dictation: voice preference resource strings verified', False,
                   f'could not read APK {apk}: {exc}')
 
     # ---- modern keypress haptics
