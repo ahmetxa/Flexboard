@@ -288,6 +288,9 @@ EXPECTED = {
     # would have been fine.
     'pixel_bundle_on_receive_registers': 10,
     'pixel_bundle_min_sdk': 36,
+    'custom_sticker_corpus_registers': 10,
+    'custom_sticker_corpus_tries': 1,
+    'custom_sticker_available_status': 3,
 }
 
 # --------------------------------------------------------------------------- dex helpers
@@ -2942,6 +2945,224 @@ def run(dl, apk=None):
                   str(pb_recv))
         except Exception as exc:
             check('pixel-bundle: manifest receiver & theme preference ids verified', False,
+                  f'could not read APK {apk}: {exc}')
+
+    # ---- custom sticker tab
+    #
+    # CustomStickerTabPatch isolates enable_custom_sticker_tab (Livh;->b), enables custom_sticker in
+    # enabled_expression_keyboard_types (Lgux;->a), locks custom_sticker_tab_locales (Livh;->c),
+    # and bypasses hide_custom_sticker_tab + com.google.android.apps.pixel.creativeassistant gates
+    # inside Liwz;->a (CustomStickerCorpusItemViewModel.getExpressionCorpusItem).
+    cs_enable_owner = find_string_holder(dl, 'enable_custom_sticker_tab')
+    _c_cs, cs_enable_ins = (body(dl, f'{cs_enable_owner}-><clinit>()V')
+                            if cs_enable_owner else (None, None))
+    cs_enable_layout = (flag_layout(cs_enable_ins, 'enable_custom_sticker_tab')
+                        if cs_enable_ins else None)
+    if check('custom-sticker: enable_custom_sticker_tab is locatable', cs_enable_layout is not None,
+             str(cs_enable_owner)):
+        check('custom-sticker: enable_custom_sticker_tab defaults to false',
+              cs_enable_layout['effective'] == 0, f"effective={cs_enable_layout['effective']}")
+        check('custom-sticker: enable_custom_sticker_tab requires isolating (shares register with loading indicator)',
+              cs_enable_layout['isolate'] is True, f"isolate={cs_enable_layout['isolate']}")
+        check('custom-sticker: Livh;->d (loading indicator) sits in same <clinit>',
+              any(n_.startswith('const-string') and
+                  string_of(a_) == 'enable_custom_sticker_tab_loading_indicator'
+                  for _pc, n_, a_ in cs_enable_ins))
+
+    cs_locales_owner = find_string_holder(dl, 'custom_sticker_tab_locales')
+    _c_csl, cs_locales_ins = (body(dl, f'{cs_locales_owner}-><clinit>()V')
+                              if cs_locales_owner else (None, None))
+    cs_locales_layout = (string_flag_layout(cs_locales_ins, 'custom_sticker_tab_locales')
+                         if cs_locales_ins else None)
+    if check('custom-sticker: custom_sticker_tab_locales is locatable', cs_locales_layout is not None,
+             str(cs_locales_owner)):
+        check('custom-sticker: custom_sticker_tab_locales defaults to empty (all locales in Lqat)',
+              cs_locales_layout['effective'] == '', f"effective={cs_locales_layout['effective']!r}")
+        check('custom-sticker: custom_sticker_tab_locales owns its string constant',
+              cs_locales_layout['isolate'] is False, f"isolate={cs_locales_layout['isolate']}")
+
+    cs_types_owner = find_string_holder(dl, 'enabled_expression_keyboard_types')
+    _c_cst, cs_types_ins = (body(dl, f'{cs_types_owner}-><clinit>()V')
+                            if cs_types_owner else (None, None))
+    cs_types_layout = (string_flag_layout(cs_types_ins, 'enabled_expression_keyboard_types')
+                       if cs_types_ins else None)
+    if check('custom-sticker: enabled_expression_keyboard_types is locatable', cs_types_layout is not None,
+             str(cs_types_owner)):
+        check('custom-sticker: enabled_expression_keyboard_types omits custom_sticker in stock',
+              cs_types_layout['effective'] == 'smiley,gif_search_result,sticker_search_result,emoticon,rich_symbol',
+              f"effective={cs_types_layout['effective']!r}")
+        check('custom-sticker: enabled_expression_keyboard_types owns its string constant',
+              cs_types_layout['isolate'] is False, f"isolate={cs_types_layout['isolate']}")
+
+    _c_iuz, ins_iuz = body(dl, f'Liuz;->getModuleDef({CONTEXT})Lqaz;')
+    if check('custom-sticker: Liuz;->getModuleDef exists', ins_iuz is not None):
+        check('custom-sticker: Liuz reads Livh;->b, Livh;->c, Livg;->b, Lhxe;, and corpus provider',
+              any('Livh;->b:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
+              any('Livh;->c:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
+              any('Livg;->b:Lpwf;' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
+              any('Lhxe;-><init>(I)V' in (a_ or '') for _pc, _n, a_ in ins_iuz) and
+              any(string_of(a_) == 'expression_corpus_selector_provider' for _pc, _n, a_ in ins_iuz))
+
+    _c_hxe, ins_hxe = body(dl, 'Lhxe;->test(Ljava/lang/Object;)Z')
+    check('custom-sticker: Lhxe;->test delegates to Lmlb;->y(Lmjw;)Z',
+          ins_hxe is not None and
+          any('Lmlb;->y(Lmjw;)Z' in (a_ or '') for _pc, _n, a_ in ins_hxe))
+    _c_mlb, ins_mlb = body(dl, 'Lmlb;->y(Lmjw;)Z')
+    check('custom-sticker: Lmlb;->y only excludes Lmjw;->f (VK_OVER_STYLUS)',
+          ins_mlb is not None and
+          any('Lmjw;->f:Lmjw;' in (a_ or '') for _pc, _n, a_ in ins_mlb))
+    _c_gva, ins_gva = body(dl, 'Lgva;->a(Landroid/view/inputmethod/EditorInfo;Z)Lwhe;')
+    check('custom-sticker: ExpressionCorpusManager reads Lgux;->a',
+          ins_gva is not None and
+          any('Lgux;->a:Lodi;' in (a_ or '') for _pc, _n, a_ in ins_gva))
+    _c_ivb, ins_ivb = body(dl, f'Livb;->fP({CONTEXT}Lqaz;)V')
+    check('custom-sticker: CustomStickerTabDeprecationModule writes hide_custom_sticker_tab',
+          ins_ivb is not None and
+          any(string_of(a_) == 'hide_custom_sticker_tab' for _pc, _n, a_ in ins_ivb))
+
+    cs_item_desc = f"Liwz;->a({CONTEXT}Lpya;Landroid/view/inputmethod/EditorInfo;Z)Lwad;"
+    c_iwz, ins_iwz = body(dl, cs_item_desc)
+    if check('custom-sticker: Liwz;->a exists', ins_iwz is not None, cs_item_desc):
+        iwz_af = method_access_flags(dl, cs_item_desc) or 0
+        check('custom-sticker: Liwz;->a is public non-static',
+              (iwz_af & 0x1) == 0x1 and not (iwz_af & 0x8), f'af={hex(iwz_af)}')
+        check('custom-sticker: Liwz;->a register count matches pin',
+              c_iwz['registers'] == E['custom_sticker_corpus_registers'],
+              f"got {c_iwz['registers']}")
+        check('custom-sticker: Liwz;->a try count matches pin',
+              c_iwz['tries_size'] == E['custom_sticker_corpus_tries'],
+              f"tries={c_iwz['tries_size']}")
+
+        hide_strs = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                     if n_ == 'const-string' and string_of(a_) == 'hide_custom_sticker_tab']
+        pkg_strs = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                    if n_ == 'const-string' and
+                    string_of(a_) == 'com.google.android.apps.pixel.creativeassistant']
+        stub_strs = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                     if n_ == 'const-string' and string_of(a_) == 'stub']
+        log_strs = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                    if n_ == 'const-string' and
+                    string_of(a_) == 'Mythweaver is not available for custom stickers: %s']
+        ok_strs = (
+            check('custom-sticker: one hide_custom_sticker_tab literal in Liwz;->a',
+                  len(hide_strs) == 1, str(len(hide_strs))) and
+            check('custom-sticker: one creativeassistant literal in Liwz;->a',
+                  len(pkg_strs) == 1, str(len(pkg_strs))) and
+            check('custom-sticker: one stub literal in Liwz;->a',
+                  len(stub_strs) == 1, str(len(stub_strs))) and
+            check('custom-sticker: one Mythweaver unavailable log in Liwz;->a',
+                  len(log_strs) == 1, str(len(log_strs)))
+        )
+        if ok_strs and check('custom-sticker: Liwz;->a gates appear in expected order',
+                             hide_strs[0] < pkg_strs[0] < stub_strs[0]):
+            hide_i, pkg_i, stub_i = hide_strs[0], pkg_strs[0], stub_strs[0]
+            pref_read = f"{B['store']}->am(Ljava/lang/String;ZZ)Z"
+            pref_calls = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                          if n_.startswith('invoke') and pref_read in (a_ or '')]
+            if check('custom-sticker: one Lqpn;->am deprecation read in Liwz;->a',
+                     len(pref_calls) == 1 and hide_i < pref_calls[0] < pkg_i, str(pref_calls)):
+                hc = pref_calls[0]
+                if check('custom-sticker: deprecation call stores move-result in <16 register',
+                         hc + 1 < len(ins_iwz) and ins_iwz[hc + 1][1] == 'move-result' and
+                         regs(ins_iwz[hc + 1][2])[0] < PACKED_INVOKE_REGISTER_LIMIT):
+                    hide_reg = regs(ins_iwz[hc + 1][2])[0]
+                    hide_branches = [i for i in range(hc + 2, pkg_i)
+                                     if ins_iwz[i][1] == 'if-eqz' and
+                                     regs(ins_iwz[i][2])[:1] == [hide_reg]]
+                    check('custom-sticker: one if-eqz on deprecation result',
+                          len(hide_branches) == 1, str(hide_branches))
+                    insert_pc = ins_iwz[hc + 2][0]
+                    branch_to_insert = [
+                        i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                        if (n_.startswith('if-') or n_.startswith('goto')) and
+                        re.search(rf'-> {insert_pc}$', a_ or '')
+                    ]
+                    check('custom-sticker: nothing branches immediately after deprecation move-result',
+                          not branch_to_insert, str(branch_to_insert))
+
+            avail_consts = [i for i in range(pkg_i + 1, stub_i)
+                            if ins_iwz[i][1].startswith('const') and
+                            literal_of(ins_iwz[i][2]) == E['custom_sticker_available_status']]
+            if check('custom-sticker: one available status const (#3) before stub check',
+                     len(avail_consts) == 1, str(avail_consts)):
+                ac = avail_consts[0]
+                avail_reg = regs(ins_iwz[ac][2])[0]
+                if check('custom-sticker: absent versionName branch matches expected shape',
+                         ac + 3 < stub_i and avail_reg < PACKED_INVOKE_REGISTER_LIMIT and
+                         ins_iwz[ac + 1][1] == 'if-nez' and
+                         ins_iwz[ac + 2][1] == 'move' and
+                         ins_iwz[ac + 3][1].startswith('goto')):
+                    status_reg = regs(ins_iwz[ac + 1][2])[0]
+                    check('custom-sticker: absent move writes distinct <16 status register',
+                          status_reg < PACKED_INVOKE_REGISTER_LIMIT and status_reg != avail_reg and
+                          regs(ins_iwz[ac + 2][2])[:1] == [status_reg])
+                    target_m = re.search(r'-> (\d+)$', ins_iwz[ac + 3][2] or '')
+                    status_pc = int(target_m.group(1)) if target_m else None
+                    status_idx = next((i for i, (pc_, _n, _a) in enumerate(ins_iwz)
+                                       if pc_ == status_pc), None)
+
+                    stub_calls = [i for i, (_pc, n_, a_) in enumerate(ins_iwz)
+                                  if n_.startswith('invoke') and
+                                  'Lacao;->x(Ljava/lang/String;Ljava/lang/String;Z)Z' in (a_ or '')]
+                    if check('custom-sticker: one Lacao;->x stub check in Liwz;->a',
+                             len(stub_calls) == 1 and status_idx is not None and
+                             stub_i < stub_calls[0] + 4 < status_idx, str(stub_calls)):
+                        sc = stub_calls[0]
+                        stub_target_m = re.search(r'-> (\d+)$', ins_iwz[sc + 4][2] or '')
+                        stub_target_pc = int(stub_target_m.group(1)) if stub_target_m else None
+                        check('custom-sticker: stub branch assigns 1 and joins status check',
+                              ins_iwz[sc + 1][1] == 'move-result' and
+                              regs(ins_iwz[sc + 1][2])[0] == status_reg and
+                              ins_iwz[sc + 2][1] == 'if-eqz' and
+                              regs(ins_iwz[sc + 2][2])[0] == status_reg and
+                              ins_iwz[sc + 3][1] == 'const/4' and
+                              regs(ins_iwz[sc + 3][2])[0] == status_reg and
+                              literal_of(ins_iwz[sc + 3][2]) == 1 and
+                              ins_iwz[sc + 4][1].startswith('goto') and
+                              stub_target_pc == status_pc)
+                        check('custom-sticker: status gate compares status and available registers with if-eq',
+                              ins_iwz[status_idx][1] == 'if-eq' and
+                              set(regs(ins_iwz[status_idx][2])[:2]) == {status_reg, avail_reg})
+
+    _c_shg, ins_shg = body(dl, 'Lshg;->b(Ljava/lang/Object;)Ljava/lang/Object;')
+    check('custom-sticker: Lshg;->b keeps Livm -> Livo local sticker fallback',
+          ins_shg is not None and
+          any('Livm;' in (a_ or '') for _pc, _n, a_ in ins_shg) and
+          any('Livo;' in (a_ or '') for _pc, _n, a_ in ins_shg))
+    _c_hlq, ins_hlq = body(dl, 'Lhlq;->onClick(Landroid/view/View;)V')
+    check('custom-sticker: Lhlq;->onClick routes ExternalStickerListActivity via Lpdw;->a',
+          ins_hlq is not None and
+          any('Livg;->c:Ljava/lang/String;' in (a_ or '') for _pc, _n, a_ in ins_hlq) and
+          any(f'Lpdw;->a({CONTEXT}Landroid/content/Intent;Landroid/os/Bundle;)Z' in (a_ or '')
+              for _pc, _n, a_ in ins_hlq))
+
+    if apk is None:
+        check.skip('custom-sticker: resource strings, attr, and keyboard def verified',
+                   'no APK given; pass one as the second argument to check resource ids')
+    else:
+        try:
+            import zipfile
+            import arsc
+            with zipfile.ZipFile(apk) as zf:
+                table_cs = arsc.load(zf.read('resources.arsc'))
+                check('custom-sticker: 0x7f14026f resolves to Custom stickers',
+                      str(table_cs.value(0x7f14026f)) == 'Custom stickers',
+                      f'reads {table_cs.value(0x7f14026f)!r}')
+                check('custom-sticker: 0x7f14026a resolves to Try creating images in Gemini',
+                      str(table_cs.value(0x7f14026a)) == 'Try creating images in Gemini',
+                      f'reads {table_cs.value(0x7f14026a)!r}')
+                check('custom-sticker: 0x7f1404fe resolves to Something went wrong',
+                      str(table_cs.value(0x7f1404fe)) == 'Something went wrong',
+                      f'reads {table_cs.value(0x7f1404fe)!r}')
+                check('custom-sticker: 0x7f0400a4 keyboard theme attr exists in ARSC',
+                      table_cs.name(0x7f0400a4) is not None,
+                      f'name={table_cs.name(0x7f0400a4)!r}')
+                kbd_xml = str(table_cs.value(0x7f170035))
+                check('custom-sticker: 0x7f170035 resolves to bundled keyboard XML',
+                      kbd_xml.endswith('.xml') and kbd_xml in zf.namelist(),
+                      f'kbd_xml={kbd_xml!r}')
+        except Exception as exc:
+            check('custom-sticker: resource strings, attr, and keyboard def verified', False,
                   f'could not read APK {apk}: {exc}')
 
     # ---- modern keypress haptics

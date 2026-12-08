@@ -311,6 +311,20 @@ accepted by the receiver's `signature|knownSigner` permission (`pixelbundle.RECE
 `dev.jz6.flexboard.pixelbundle.RECEIVER`); Flexboard leaves the manifest permission intact and does
 not force outbound `PixelBundleModule` gRPC calls. **Off by default.**
 
+## Custom Sticker Tab
+
+Unlocks Gboard's **Custom stickers** expression tab (`CustomStickerTabKeyboard`) on non-Pixel
+devices and keeps it usable without `com.google.android.apps.pixel.creativeassistant` (Pixel
+Studio). It enables and locks `enable_custom_sticker_tab`, adds `custom_sticker` to
+`enabled_expression_keyboard_types`, locks `custom_sticker_tab_locales` at its all-locale empty
+default, and bypasses the `hide_custom_sticker_tab` deprecation flag and the `creativeassistant`
+package/stub check in `CustomStickerCorpusItemViewModel`.
+
+Without Pixel Studio installed, Mythweaver generation requests fall back cleanly to Gboard's local
+Room sticker store (`custom_sticker_metadata`), and the action button falls back with a snackbar
+instead of crashing; generating new AI stickers still requires the external Pixel Studio app. **Off
+by default.**
+
 ## Enable Rambler
 
 Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;
