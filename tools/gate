@@ -170,9 +170,10 @@ if [ -n "${FLEXBOARD_BUNDLE:-}" ]; then
 fi
 
 if [ "${bundle_ready:-0}" = 1 ]; then
-    # Two runs: defaults, and the one default-off patch (+crash) alongside them. Applying every
-    # patch at once would test a selection nobody asked for. Swipe up to undo autocorrect is
-    # default-on, so the defaults run covers it. A new default-off patch gets its own driver,
+    # Separate runs: defaults, plus each default-off opt-in patch (+crash, +offline, +emoji-browse,
+    # +pixel-bundle, +custom-sticker, +smart-dictation, +writing-tools) alongside them. Applying
+    # every patch at once would test a selection nobody asked for. Swipe up to undo autocorrect is
+    # default-on, so the defaults run covers it. Any new default-off patch gets its own driver,
     # verify and emits lanes here.
     lane "driver" ./gradlew :driver:run -q \
         --args="$apk_path $FLEXBOARD_BUNDLE $patched_out"

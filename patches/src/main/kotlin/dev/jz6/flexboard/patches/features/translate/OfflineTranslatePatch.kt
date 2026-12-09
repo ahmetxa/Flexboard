@@ -26,8 +26,10 @@ import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
  * ## Runtime requirements & opt-in status
  * Requires Android 12+ (`SDK_INT >= 31`), on-device translation language packs provided by the
  * system translation service (e.g., Android System Intelligence), and an explicit source language
- * (not Auto-detect); pairs without local packs fall back to online translation. Ships `default =
- * false` until verified on a physical device.
+ * (not Auto-detect); pairs without local packs fall back to online translation. Verified on a
+ * non-Pixel device with zero crashes (`SystemTranslateProvider` instantiated and falls back cleanly
+ * to online translation when the ROM lacks a system translation service); kept `default = false`
+ * because on-device packs depend on the device's system translation service.
  */
 @Suppress("unused")
 val offlineTranslatePatch = bytecodePatch(

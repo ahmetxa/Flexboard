@@ -56,8 +56,9 @@ private fun pixelBundleOnReceiveFingerprint() = Fingerprint(
  * - `AndroidManifest.xml` registers `PixelBundleBroadcastReceiver` as `android:exported="true"`
  *   protected by `com.google.android.inputmethod.latin.pixelbundle.RECEIVER`
  *   (`signature|knownSigner`, `protectionLevel="0x8000002"`, `knownCerts="@0x7f030084"`), which
- *   `Install as Gboard Clone` renames to `dev.jz6.flexboard.pixelbundle.RECEIVER`. Manifest
- *   permissions are left untouched.
+ *   `Install as Gboard Clone` renames to
+ *   `dev.jz6.com.google.android.inputmethod.latin.pixelbundle.RECEIVER`. Manifest permissions are
+ *   left untouched.
  * - `onReceive` gates incoming broadcasts on `Build.VERSION.SDK_INT >= 36` (`if-lt -> reject`)
  *   and `Build.MANUFACTURER.equals("Google")` (`if-eqz -> reject`), followed by a null-action
  *   guard (`Intent.getAction() == null` -> reject).

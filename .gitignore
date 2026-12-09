@@ -115,6 +115,10 @@ gradle-app.setting
 
 # Potentially copyrighted test APK
 *.apk
+*.apks
+
+# Local Android platform-tools used by adb_probe_group_b.py and device verification
+platform-tools/
 
 # Ignore vscode config
 .vscode/

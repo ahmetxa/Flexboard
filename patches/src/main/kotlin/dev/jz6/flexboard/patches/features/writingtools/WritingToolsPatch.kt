@@ -8,11 +8,11 @@ import dev.jz6.flexboard.patches.shared.forceStringFlags
 import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
 
 /**
- * Unlocks Gboard's server-backed Writing Tools (Proofread, Rewrite styles, and Writing Tools v2
- * open prompt) via `WRITING_TOOLS_V2_BACKEND_TYPE_GBOARD_SERVER` (`GenAiGrpcClient`) without
- * enabling on-device AICore / SAPI inference.
+ * Unlocks Gboard's server-backed Writing Tools (Rewrite styles, Proofread, and Writing Tools v2 open
+ * prompt) via `WRITING_TOOLS_V2_BACKEND_TYPE_GBOARD_SERVER` (`GenAiGrpcClient`) without enabling
+ * on-device AICore / SAPI inference.
  *
- * ## Verified DEX behaviour (`18.6.3`)
+ * ## Verified DEX & device behaviour (`18.6.3`)
  * - `Lolr;->a` (`enable_writing_tools_v2`) uses `Lodl;->m(Ljava/lang/String;Z)Lodi;` with a
  *   `0x1` (`allowOverride`) parameter; rewriting it to `Lodl;->a` switches the compiled default
  *   to `true` without needing `isolating` (per `PhenotypeFlags.kt`).
@@ -26,18 +26,23 @@ import dev.jz6.flexboard.patches.shared.lockPhenotypeFlags
  *   so `Lqas` and `Lqvc` accept all languages including `tr-TR` and `en-US`.
  * - With `Lhhg;->a` (`writing_tools_enable_hybrid`) and `Lipl;->a` (`enable_on_device_proofread`)
  *   kept `false` and `Lolr;->j` (`writing_tools_v2_backend_type`) locked at stock `1L`
- *   (`GBOARD_SERVER`), `Lojs;->d` and `Lglp;->am` route Proofread, Rewrite styles, and Writing
- *   Tools v2 open prompt directly to `Lojq;` (`GenAiGrpcClient` -> `ImagenService`), while
- *   keeping `Lolr;->X` (`writing_tools_v2_enable_prompt_download`), `Lolr;->q` (multi-role), and
- *   `Lolr;->ai` (screenshot context) locked at stock `false`.
+ *   (`GBOARD_SERVER`), `Lojs;->d` and `Lglp;->am` route Writing Tools requests directly to `Lojq;`
+ *   (`GenAiGrpcClient` -> `ImagenService`), while keeping `Lolr;->X`
+ *   (`writing_tools_v2_enable_prompt_download`), `Lolr;->q` (multi-role), and `Lolr;->ai`
+ *   (screenshot context) locked at stock `false`.
+ * - Device-verified on a non-Pixel device (`aicore=False`, `tr-TR`): Rewrite styles (Rephrase /
+ *   Professional via `ImagenService/TextStylization`) work live from the server in English and
+ *   Turkish, whereas server `ProofRead` returns `NOT_FOUND` and the Writing Tools v2 open prompt
+ *   response format is currently incompatible (`getInstructionClassesFromAiResponse():468`); both
+ *   degrade cleanly without crashing.
  */
 @Suppress("unused")
 val writingToolsPatch = bytecodePatch(
     name = "Writing Tools",
-    description = "Unlocks Gboard's server-backed Writing Tools (Proofread, Rewrite styles, " +
-        "and Writing Tools v2 open prompt via GBOARD_SERVER / GenAiGrpcClient) without " +
-        "requiring AICore or on-device SAPI models. Depends on Google's Writing Tools " +
-        "server endpoint accepting requests from a resigned build. Off by default.",
+    description = "Unlocks Gboard's server-backed Writing Tools (Rewrite styles via GBOARD_SERVER / " +
+        "GenAiGrpcClient; verified live for Rephrase and Professional) without requiring AICore " +
+        "or on-device SAPI models. Server Proofread currently returns NOT_FOUND and open prompt " +
+        "responses are incompatible, degrading cleanly without crashing. Off by default.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
