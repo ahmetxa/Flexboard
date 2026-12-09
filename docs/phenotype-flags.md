@@ -274,21 +274,12 @@ whether or not anyone asked.
 
 Two ways to change what a flag reads as.
 
-**Rewriting the compiled default** — what Flexboard does. `forceFlagsOn` finds the
-`const-string` + `const/4` + factory triple in a `<clinit>` and flips the zero. Zero runtime cost,
-nothing to maintain at execution time, and it is verifiable at patch time. Two historical limits were
-that it was boolean-only as written and needed the `isolating` emission when a default was hoisted
-and shared. A third limit turned out not to be theoretical at all: even on a resigned build, Gboard's
-`PhenotypeModule` (`Lqlf` / `Lqla`) can still receive baseline configurations from Play Services into
-`Loet;->c` (`PHENOTYPE`, priority 1), and `FlagPersistModuleProvider$Module` (`Loei`) persists them
-to `flag_value` `SharedPreferences` across restarts — overriding the patched `DEFAULT` (`Loet;->a`,
-priority 0) values once synced.
+**Rewriting the compiled default** — what Flexboard does. `forceBooleanFlags` (`forceFlagsOn`, covering both `Lodl;->a` and `Lodl;->m`), `forceLongFlags`, and `forceStringFlags` in `PhenotypeFlags.kt` find the `const-*` + factory sequence in a `<clinit>` and rewrite the default, using `isolating` when a register is hoisted or shared with later reads. Zero runtime cost, nothing to maintain at execution time, and verifiable at patch time. A third limit turned out not to be theoretical at all: even on a resigned build, Gboard's `PhenotypeModule` (`Lqlf` / `Lqla`) can still receive baseline configurations from Play Services into `Loet;->c` (`PHENOTYPE`, priority 1), and `FlagPersistModuleProvider$Module` (`Loei`) persists them to `flag_value` `SharedPreferences` across restarts — overriding the patched `DEFAULT` (`Loet;->a`, priority 0) values once synced.
 
-To prevent that without hooking every read on the hot path, `FlagLocking` registers every flag
-patched or relied upon by selected Flexboard patches into `LockedFlags` at `Lodo;-><clinit>()V` and
-guards `Lodo;->q(Loet;Ljava/lang/Object;)Z` so non-`DEFAULT` layer writes for locked flags return
-`false`. `DEFAULT` initialization still runs unchanged, unlocked flags keep receiving Phenotype
-updates, and persisted stale entries in `flag_value` are ignored (and pruned on later saves).
+To prevent that without hooking every read on the hot path, `FlagLocking` registers every flag patched or relied upon by selected Flexboard patches into `LockedFlags` at `Lodo;-><clinit>()V` and guards two methods:
+
+- `Lodo;->q(Loet;Ljava/lang/Object;)Z` rejects non-`DEFAULT` layer writes for locked flags (`return false`), keeping `DEFAULT` initialization intact while leaving unlocked flags free to receive Phenotype updates and ignoring persisted stale entries in `flag_value` (which are pruned on later saves).
+- `Lodo;->n(Ljava/lang/Object;Z)Z` guards lazy XML default re-declarations (such as `VoiceSettingsFragment` re-declaring flags with their stock XML defaults after a patched `<clinit>`) so `isLazyXml = true` does not throw `IllegalStateException("Resetting default value is disallowed")`.
 
 **Hooking the flag read** — intercepting the accessor and substituting a value. One insertion covers
 every flag regardless of type, shared defaults stop mattering because nothing in the `<clinit>` is
@@ -298,6 +289,34 @@ version-specific.
 
 The read hook is the more capable design and the reason the flag list here is short. It has not been
 built because the currently selected flags do not need it.
+
+## Group B revisited on 18.6.3
+
+The 18.0.3 audit above established why forcing lone booleans fails. On `18.6.3.1002251336-release-arm64-v8a`, those remaining Group B features were re-evaluated systematically with typed flag overrides (`PhenotypeFlags.kt`), `FlagLocking`, and surgical bytecode bypasses, and tested on a non-Pixel device (`Xiaomi 2304FPN6DC`, Android 17 / SDK 37, `tr-TR`, with `com.google.android.aicore`, `com.google.android.tts`, `com.google.android.as`, `creativeassistant`, `customizationbundle`, and `PIXEL_*_EXPERIENCE` all absent).
+
+### Correction to the `v2.3.0-dev.0` `enable_on_device_proofread` crash diagnosis
+
+The earlier note attributed the `v2.3.0-dev.0` startup crash to an empty `sapi_proofreader_allowed_versions` allowlist and missing AICore model. Re-inspecting `Lipl;-><clinit>()` in 18.6.3 showed two separate facts:
+
+1. **The actual `v2.3.0-dev.0` (`f0479c6`) startup crash was forward register sharing in `Lipl;-><clinit>()`.** At PC 2, `const/4 v1, #0` loaded the default for `enable_on_device_proofread`, and PC 164 later reused `v1` as the array index in `aput-object v0, v2, v1` into a 1-element `Lodi[]`. Flipping `v1` to `0x1` in place without `isolating` threw `ArrayIndexOutOfBoundsException`, turning `<clinit>` into `ExceptionInInitializerError` at startup.
+2. **Empty `sapi_*_allowed_versions` (`""`) does not block or crash.** `Lipl;->k` (`sapi_proofreader_allowed_versions`) and `Lipl;->l` (`sapi_rewriter_allowed_versions`) default to `""`, which `Lios;->b("")` + `Lipc;->apply` treats as unrestricted (every version allowed).
+3. **Track 6B (`Lipl;`) is still a hard NO-GO.** Every engine under `Lipl;->a`/`n` (`Lipv;`, `Liqb;`, `Lipe;`, `Lipg;`, `Lojy;`) depends 100% on external `com.google.android.aicore` (`Lenm;` / `AiCoreService` / `AiCoreMultiUserService`, `versionCode >= 193575`) with no local TFLite/MDD fallback; on a device without AICore it halts cleanly with `Lzfm(-101)` (`SAPI_AICORE_INCOMPATIBLE`).
+
+### Group B outcomes across Phases 1–6
+
+All surviving patches remain **opt-in (`default = false`)** because each depends on either external system packages, ROM services, or server endpoints outside the APK. Tracks that hit an unbridgeable external dependency without a usable fallback were dropped as **NO-GO**.
+
+| Track | Patch / Status | What was changed on 18.6.3 | Device outcome & external boundary |
+|---|---|---|---|
+| **Phase 1 — Offline Translate** | `Offline Translate` (`default = false`) | Forced & locked `offline_translate` (`Lkfp;->B`), locked `config_translate` | **0 crashes.** `ITranslateUiExtension` (`kfp`) instantiates `SystemTranslateProvider`; on a ROM without Android's system `translation` service / ASI offline packs (`com.google.android.as`), it degrades cleanly to online `Lkdy;`. |
+| **Phase 2A — Emoji Kitchen Browse** | `Emoji Kitchen Browse` (`default = false`) | `enable_emoji_kitchen_browse` removed in 18.6.3; locked `Ljba;->a` (`""`, all locales in `Lqas;`), set `Ljba;->b` and `Liuh;->r` to `"*"` (`Lqvc;`), isolated & locked `Loaq;->f`, `Liuh;->p`, `Liuh;->s`; bypassed `Lnkt;->i()` (`false`) in `Lniy;->g` and skipped empty `Lnxm;->b` filter in `EmojiKitchenBrowseKeyboard;->D` | **Live Browse & Tenor mixing work.** Browse grid button, full emoji bar, and live HTTP Tenor sticker mixing (`🥰` + `😭`) work; free-text search shows `"No results"` cleanly without MDD `emoji_kitchen.db` (`Lnlv;->b`). |
+| **Phase 2B — SCAM / Embedding Gemma** | **NO-GO** (not shipped) | `Liuw;->c` / `Ljbp;->c` empty MDD protos, `Lfkg;` (`enable_ai_core_embedding_gemma`) | Blocked on server-delivered MDD SCAM index + external `com.google.android.aicore`. |
+| **Phase 3 — Pixel Theme Bundle** | `Pixel Theme Bundle` (`default = false`) | Nopped `SDK_INT >= 36` and `Build.MANUFACTURER == "Google"` branches in `PixelBundleBroadcastReceiver->onReceive` while keeping null-action guard and manifest `signature\|knownSigner` permission | **Receiver logic works (`0` crashes).** Root-sent `THEME_ADDED`/`THEME_REMOVED` broadcasts back up, clear, and restore `additional_keyboard_theme` <-> `pixel_bundle_backup_theme`; live broadcasts still require external `com.google.android.apps.pixel.customizationbundle` and matching signature permission. |
+| **Phase 4 — Custom Sticker Tab** | `Custom Sticker Tab` (`default = false`) | Isolated & locked `enable_custom_sticker_tab`, added `custom_sticker` to `enabled_expression_keyboard_types` (`Lgux;->a`), locked `custom_sticker_tab_locales`, replaced `AdultAccount` (`Lmtd;->d`) with `IMS_UserUnlocked` (`Lpdf;->b`) in `Liuz;->getModuleDef` (bypasses GMS `GoogleAuth.API` `DEVELOPER_ERROR`), bypassed `hide_custom_sticker_tab` and `creativeassistant` package/stub gates in `Liwz;->a` | **Tab UI & Gemini action work.** `CustomStickerTabKeyboard` opens cleanly, Mythweaver failure degrades to the local Room store (`custom_sticker_metadata`), and the Gemini button opens Gemini without crashing; AI sticker generation still requires external `com.google.android.apps.pixel.creativeassistant` (Pixel Studio). |
+| **Phase 5A — Smart Dictation** | `Smart Dictation` (`default = false`) | Consolidated in-process stack (`NgaExtension`): isolated & locked 6 booleans (`enable_nga`, `enable_advanced_features_in_consolidated_sd_stack`, `enable_s3_as_fallback_in_smart_dictation`, `disable_advanced_features_in_smart_dictation` to skip missing `dictation_feature_split`/`libdictation_jni.so` & MDD packs, `support_sd_on_all_imes`, `enable_speech_enhancement_for_multilang_users`), set `asr_enhancement_policy = 1`, bypassed `PIXEL_2025_EXPERIENCE` in `Lvbx;->e()` while keeping `com.google.android.tts` & `com.google.android.aicore` safety checks; added `Lodo;->n` lazy-XML guard in `FlagLocking` | **Assistant voice typing (S3) & Voice settings work.** `NgaExtension` connects (`NgaState{connected=true, dictationEligible=true}`), surfaces Voice settings (`Advanced features` / `Add punctuation`), and streams 16 kHz audio via `S3AsrClient` (`speechs3proto2-pa.googleapis.com`); on-device SBG and Speech Enhancement still require compatible Google TTS + AICore packages. |
+| **Phase 5B — NGA Modeless SmartEdit** | **NO-GO** (not shipped) | `Lomz;`, `Lsbr;->j` | Without `Lhql;` (Writing Tools/AICore `Lhqj;`), `NgaInputManager.genAiVoiceEditManager` (`Likp;`) stays `null` and `Likr;->run()` is a no-op; modeless SmartEdit targets `staging-gboard-imagen-pa.sandbox.googleapis.com` with empty `Lomz;->s` and `Lgzv;->run()` supports `"en"` only. |
+| **Phase 6A — Writing Tools (Server v2)** | `Writing Tools` (`default = false`) | Flipped `enable_writing_tools_v2` (`Lodl;->m` -> `Lodl;->a`), isolated & locked `writing_helper`, `writing_tools`, `writing_tools_enable_stable_entrance`, `enable_writing_tools_for_minors` (bypasses GMS `GoogleAuth.API` minors gate), `enable_writing_tools_v2_on_toolbar`, set `writing_helper_supported_language_tags` to `"*"`, locked 6 backend/config flags (`writing_tools_v2_backend_type = 1` `GBOARD_SERVER`, `writing_tools_enable_hybrid = false`, etc.) routing directly to `GenAiGrpcClient` (`ImagenService`) | **Rewrite styles work live.** Toolbar overflow shows `Writing Tools`; `Rephrase` and `Professional` (`ImagenService/TextStylization`) return live rewrites in English and Turkish (`Use this` / `Undo`); server `ProofRead` returns `NOT_FOUND` and `JarvisPromptKeyboard` (`v3` embedded template) fails to parse open-prompt responses (`getInstructionClassesFromAiResponse():468`), both degrading cleanly with 0 crashes. |
+| **Phase 6B — On-device Proofread / AICore SAPI** | **NO-GO** (not shipped) | `Lipl;->a`/`n` | 100% dependent on external `com.google.android.aicore` (`versionCode >= 193575`); no local TFLite/MDD fallback. |
 
 ## What this means in practice
 
@@ -310,5 +329,7 @@ built because the currently selected flags do not need it.
 - **Expect roughly two in seven.** Most flags shipping `false` are off for everyone — experiments,
   staged rollouts, dead code — and forcing one of those on enables an unfinished path rather than
   restoring a feature.
-- **Do not chase proofread.** It needs configuration that cannot be derived from the APK, and no
-  patch can detect whether a given phone has the AICore provisioning it depends on.
+- **Do not chase on-device AICore Proofread.** `Lipl;` depends on system-signed `com.google.android.aicore`
+  provisioning that cannot be supplied inside a patch. Server-backed Writing Tools (`Writing Tools`,
+  using `GBOARD_SERVER` / `ImagenService`) works for Rewrite styles as an opt-in patch, while
+  server Proofread and open prompts remain partial/incompatible.

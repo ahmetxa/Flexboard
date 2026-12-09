@@ -269,7 +269,10 @@ default-on patch enables **grammar check** and **dismissable suggestion chips**;
 working on a device. Five other flags were tried and removed: on-device Proofread prevented Gboard
 from starting, and Emoji Kitchen browse, the custom sticker tab, offline translation and settings
 search never showed any effect. Forcing a flag does not supply downloaded models, locale allowlists
-or language packs behind it.
+or language packs behind it. Four of those areas (Offline Translate, Emoji Kitchen Browse, Custom
+Sticker Tab, and server-backed Writing Tools) were later revisited with typed flags, runtime flag
+locking, and targeted bypasses as separate opt-in patches below, while on-device AICore Proofread
+and Settings Search remain excluded.
 
 ## Offline Translate
 
@@ -308,8 +311,8 @@ Receiving live theme broadcasts still requires the external
 `com.google.android.apps.pixel.customizationbundle` app to be installed and signed by a certificate
 accepted by the receiver's `signature|knownSigner` permission (`pixelbundle.RECEIVER`, which
 [Install as Gboard clone](#install-as-gboard-clone) renames to
-`dev.jz6.flexboard.pixelbundle.RECEIVER`); Flexboard leaves the manifest permission intact and does
-not force outbound `PixelBundleModule` gRPC calls. **Off by default.**
+`dev.jz6.com.google.android.inputmethod.latin.pixelbundle.RECEIVER`); Flexboard leaves the manifest
+permission intact and does not force outbound `PixelBundleModule` gRPC calls. **Off by default.**
 
 ## Custom Sticker Tab
 
@@ -357,9 +360,11 @@ It enables and locks `enable_writing_tools_v2`, `writing_helper`, `writing_tools
 sets `writing_helper_supported_language_tags` to `*`, and locks `writing_tools_v2_backend_type`
 (`1`, `GBOARD_SERVER`), `config_proofread`, `writing_tools_v2_enable_prompt_download`,
 `writing_tools_enable_hybrid`, `writing_tools_v2_enable_multi_role_prompt`, and
-`writing_tools_v2_enable_screenshot_context` at their safe stock defaults. Live Proofread and
-Rewrite results depend on Google's `ImagenService` endpoint accepting requests from a resigned
-build. **Off by default.**
+`writing_tools_v2_enable_screenshot_context` at their safe stock defaults. On a device without
+AICore, server-backed Rewrite styles (such as Rephrase and Professional via
+`ImagenService/TextStylization`) work live in both English and Turkish, whereas server-side
+Proofread currently returns `NOT_FOUND` and the Writing Tools v2 open prompt response format is
+currently incompatible and degrades cleanly without crashing. **Off by default.**
 
 ## Enable Rambler
 
