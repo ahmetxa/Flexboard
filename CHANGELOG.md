@@ -1,3 +1,30 @@
+# [2.5.4-dev.2](https://github.com/ahmetxa/Flexboard/compare/v2.5.4-dev.1...v2.5.4-dev.2) (2026-12-09)
+
+* **Gboard:** Record Phase 7 consolidation and gate verification in group-b-unlock-plan.md
+* **Gboard:** Document Group B outcomes and Lipl clinit root cause in phenotype-flags.md and README
+* **Gboard:** Consolidate Group B patch metadata, gate comment, and local test ignores
+* **Gboard:** Record Phase 6 Writing Tools results in group-b-unlock-plan.md
+* **Gboard:** Add opt-in Writing Tools patch (Phase 6 Track 6A)
+* **Gboard:** Record Phase 5 Smart Dictation results in group-b-unlock-plan.md
+* **Gboard:** Fix Objects.deepEquals descriptor escaping in FlagLocking
+* **Gboard:** Guard locked Phenotype flags against XML default re-declarations
+* **Gboard:** Add opt-in Smart Dictation patch (Phase 5 Track 5A)
+* **Gboard:** ﻿Record Phase 4 Custom Sticker Tab device results in group-b-unlock-plan.md
+* **Gboard:** ﻿Drop AdultAccount component requirement from Custom Sticker module
+* **Gboard:** ﻿Add opt-in Custom Sticker Tab patch (Phase 4)
+* **Gboard:** Record Phase 3 Pixel Theme Bundle device results in group-b-unlock-plan.md
+* **Gboard:** Fix PixelBundleBroadcastReceiver fingerprint accessFlags
+* **Gboard:** Add opt-in Pixel Theme Bundle patch (Phase 3)
+* **Gboard:** Record Phase 2 Emoji Kitchen Browse results in group-b-unlock-plan.md
+* **Gboard:** Expose Emoji Kitchen Browse carousel entry without MDD SQLite DB
+* **Gboard:** Add opt-in Emoji Kitchen Browse patch (Phase 2)
+* **Gboard:** Record Phase 0 ADB probe matrix and Phase 1 device test results
+* **Gboard:** Update Phase 1 status in group-b-unlock-plan.md
+* **Gboard:** Add opt-in Offline Translate patch (Phase 1)
+* **Gboard:** Record Phase 0 completion and Lodl;->m finding in group-b-unlock-plan
+* **Gboard:** Allow unrelated branches in Phenotype flag holder clinits
+* **Gboard:** Add typed Phenotype flag helpers and Group B ADB probe (Phase 0)
+
 # [2.5.4-dev.1](https://github.com/ahmetxa/Flexboard/compare/v2.5.4-dev.0...v2.5.4-dev.1) (2026-12-01)
 
 * **Gboard:** Fall back to patched package name in ResourceIds.byName
