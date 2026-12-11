@@ -1,3 +1,7 @@
+# [2.6.0-dev.0](https://github.com/ahmetxa/Apexboard/compare/v2.5.4-dev.2...v2.6.0-dev.0) (2026-12-11)
+
+* **Gboard:** Rebrand to Apexboard, update clone package name, and refresh README
+
 # [2.5.4-dev.2](https://github.com/ahmetxa/Flexboard/compare/v2.5.4-dev.1...v2.5.4-dev.2) (2026-12-09)
 
 * **Gboard:** Record Phase 7 consolidation and gate verification in group-b-unlock-plan.md

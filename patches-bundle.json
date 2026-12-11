@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T21:01:03",
-  "description": "## 2.5.4-dev.2\n\n- Record Phase 7 consolidation and gate verification in group-b-unlock-plan.md\n- Document Group B outcomes and Lipl clinit root cause in phenotype-flags.md and README\n- Consolidate Group B patch metadata, gate comment, and local test ignores\n- Record Phase 6 Writing Tools results in group-b-unlock-plan.md\n- Add opt-in Writing Tools patch (Phase 6 Track 6A)\n- Record Phase 5 Smart Dictation results in group-b-unlock-plan.md\n- Fix Objects.deepEquals descriptor escaping in FlagLocking\n- Guard locked Phenotype flags against XML default re-declarations\n- Add opt-in Smart Dictation patch (Phase 5 Track 5A)\n- ﻿Record Phase 4 Custom Sticker Tab device results in group-b-unlock-plan.md\n- ﻿Drop AdultAccount component requirement from Custom Sticker module\n- ﻿Add opt-in Custom Sticker Tab patch (Phase 4)\n- Record Phase 3 Pixel Theme Bundle device results in group-b-unlock-plan.md\n- Fix PixelBundleBroadcastReceiver fingerprint accessFlags\n- Add opt-in Pixel Theme Bundle patch (Phase 3)\n- Record Phase 2 Emoji Kitchen Browse results in group-b-unlock-plan.md\n- Expose Emoji Kitchen Browse carousel entry without MDD SQLite DB\n- Add opt-in Emoji Kitchen Browse patch (Phase 2)\n- Record Phase 0 ADB probe matrix and Phase 1 device test results\n- Update Phase 1 status in group-b-unlock-plan.md\n- Add opt-in Offline Translate patch (Phase 1)\n- Record Phase 0 completion and Lodl;->m finding in group-b-unlock-plan\n- Allow unrelated branches in Phenotype flag holder clinits\n- Add typed Phenotype flag helpers and Group B ADB probe (Phase 0)",
-  "download_url": "https://github.com/ahmetxa/Flexboard/releases/download/v2.5.4-dev.2/patches-2.5.4-dev.2.mpp",
+  "created_at": "2026-12-11T23:16:56",
+  "description": "## 2.6.0-dev.0\n\n- Rebrand to Apexboard, update clone package name, and refresh README",
+  "download_url": "https://github.com/ahmetxa/Apexboard/releases/download/v2.6.0-dev.0/patches-2.6.0-dev.0.mpp",
   "signature_download_url": "",
-  "version": "2.5.4-dev.2"
+  "version": "2.6.0-dev.0"
 }

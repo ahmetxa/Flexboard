@@ -33,7 +33,7 @@ Both keyboards stay installed, so you can switch back whenever you like. If you 
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v2.5.4-dev.2](https://github.com/ahmetxa/Flexboard/releases/tag/v2.5.4-dev.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;20 patches total
+> **[v2.6.0-dev.0](https://github.com/ahmetxa/Apexboard/releases/tag/v2.6.0-dev.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;20 patches total
 <details open>
 <summary>📦 Gboard&nbsp;&nbsp;•&nbsp;&nbsp;20 patches</summary>
 <br>
@@ -45,14 +45,14 @@ Both keyboards stay installed, so you can switch back whenever you like. If you 
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
-| [Bigger Toolbar](#bigger-toolbar) | Raises how many icons Gboard's toolbar can hold — five on a stock build — to 12, so Flexboard's hotkeys and text action buttons fit alongside Gboard's own. How many actually show stays yours, set by dragging them in Gboard's toolbar settings. Force-stop Gboard afterwards: a cached keyboard view can go on showing the old capacity. |  |
+| [Bigger Toolbar](#bigger-toolbar) | Raises how many icons Gboard's toolbar can hold — five on a stock build — to 12, so Apexboard's hotkeys and text action buttons fit alongside Gboard's own. How many actually show stays yours, set by dragging them in Gboard's toolbar settings. Force-stop Gboard afterwards: a cached keyboard view can go on showing the old capacity. |  |
 | [Bypass Gboard Signature](#bypass-gboard-signature) | Bypass Gboard's own startup signature check without changing other callers. |  |
 | [Crash reporter (debug)](#crash-reporter-debug) | For debugging. After a keyboard crash, the error is saved and copied to your clipboard the next time the keyboard starts, so it can be pasted into a bug report. This replaces whatever was on the clipboard. Off by default. |  |
 | [Custom Sticker Tab](#custom-sticker-tab) | Enables the Custom stickers tab in Gboard's expression panel and bypasses the Pixel Studio (creativeassistant) package/stub and empty-history deprecation gates so the tab opens without crashing. AI sticker generation still requires Pixel Studio. Off by default. |  |
 | [Emoji Kitchen Browse](#emoji-kitchen-browse) | Enables Emoji Kitchen Browse entry point v2, transitions from the Emoji tab, all-language Browse access, exposes the Browse entry button in the Emoji Kitchen carousel, and preserves the Tenor-backed emoji picker bar on resigned builds without downloaded MDD emoji_kitchen.db assets. Free-text Emoji Kitchen search and on-device SCAM/Gemma ranking still require server-delivered MDD or AICore assets. Off by default. |  |
 | [Enable Rambler](#enable-rambler) | Exposes Google Rambler — Gboard's agentic dictation, which rewrites what you say into composed text — as a choice in Voice settings. It is not switched on for you: the feature uses a Google server, has its own quota and asks for consent, so picking it is left to you. |  |
 | [Hidden Features](#hidden-features) | Turns on two finished Gboard features that a resigned build can never receive: grammar check, and a close control on the chips Gboard offers unprompted. Their flags are delivered per app signature, so resigning the APK means they never arrive and stay off. Both are confirmed working on a device; five other flags were tried and dropped. |  |
-| [Install as Gboard Clone](#install-as-gboard-clone) | Rename the package to dev.jz6.com.google.android.inputmethod.latin so the patched build installs alongside the official Gboard instead of replacing it. |  |
+| [Install as Gboard Clone](#install-as-gboard-clone) | Rename the package to com.apex.google.android.inputmethod.latin so the patched build installs alongside the official Gboard instead of replacing it. |  |
 | [Modern keypress haptics](#modern-keypress-haptics) | Uses Android's haptic primitives for keypresses — the crisp tick the rest of the system uses — instead of a plain buzz. Gboard has the code and disables it with an impossible minimum Android version; this removes that. Devices whose vibrator cannot do primitives are unaffected, because Gboard's own hardware check still runs. Note that it changes what the vibration strength slider means, from milliseconds to intensity. |  |
 | [Offline Translate](#offline-translate) | Enables Gboard's on-device translation path using Android 12+'s system TranslationManager instead of requiring network access for every request. Requires downloaded on-device language packs from the device's system translation service (e.g. Android System Intelligence) and an explicit source language (not Auto-detect); pairs without local packs fall back to online translation. Off by default. |  |
 | [Pixel Theme Bundle](#pixel-theme-bundle) | Removes the Android 16 (SDK 36+) and Google manufacturer checks from PixelBundleBroadcastReceiver so THEME_ADDED and THEME_REMOVED broadcasts work on non-Pixel or pre-Android 16 devices. Receiving live broadcasts from Pixel Customization Bundle still requires that external APK and a matching signature|knownSigner permission. Off by default. |  |
