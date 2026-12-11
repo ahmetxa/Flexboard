@@ -80,7 +80,7 @@ internal val HOTKEY_EXTRA_SYMBOLS = listOf(
 )
 
 internal val settingsScreenPatch = resourcePatch(
-    description = "Adds a Flexboard entry to Gboard's settings that opens Flexboard's own screen.",
+    description = "Adds an Apexboard entry to Gboard's settings that opens Apexboard's own screen.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 
@@ -183,7 +183,7 @@ internal const val TRY_KEYBOARD_KEY = "flexboard_try_keyboard"
  */
 internal const val HOTKEY_EXPORT_KEY = "flexboard_hotkey_copy"
 internal const val HOTKEY_IMPORT_KEY = "flexboard_hotkey_paste"
-private const val ENTRY_TITLE = "Flexboard"
+private const val ENTRY_TITLE = "Apexboard"
 
 /**
  * Attribution rather than description, which is what finally made this line stable.
@@ -200,7 +200,7 @@ private const val ENTRY_TITLE = "Flexboard"
  * current languages. This one is deliberately not stateful: the state a stranger needs from a row
  * that appeared in their keyboard settings unannounced is who put it there.
  */
-private const val ENTRY_SUMMARY = "By JZ6"
+private const val ENTRY_SUMMARY = "By ahmetxa (based on JZ6/Flexboard)"
 
 /**
  * Filters the settings template to only the sections whose features were ticked, removing

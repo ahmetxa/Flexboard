@@ -134,8 +134,8 @@ BANNED_UNMAPPED_VALUES = True
 SETTINGS_ROW_TAG = "com.google.android.libraries.inputmethod.settings.widget.HeaderPreference"
 SETTINGS_ROW_ATTRS = [
     ("key", "flexboard_settings"),
-    ("title", "Flexboard"),
-    ("summary", "By JZ6"),
+    ("title", "Apexboard"),
+    ("summary", "By ahmetxa (based on JZ6/Flexboard)"),
     ("persistent", "false"),
     ("icon", "@drawable/flexboard_settings_icon"),
     ("fragment", "dev.jz6.flexboard.extension.settings.FlexboardSettingsFragment"),

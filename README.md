@@ -1,12 +1,11 @@
-# Flexboard
+# Apexboard
 
-Adding swipe gestures to Gboard.
+Gboard patches for [Morphe](https://github.com/MorpheApp) — swipe gestures, an expanded 12-icon toolbar with configurable hotkeys and one-tap text actions, unlocked Gboard and AI/expression features, haptic tuning, and side-by-side clone support.
 
-Swipe left anywhere on Gboard to delete the previous word.
-
-Swipe right to undo.
-
-More swipes coming :)
+- **Swipe gestures:** Swipe left anywhere on the keyboard to delete the previous word, swipe right to undo, and swipe up to undo the last autocorrection.
+- **Expanded toolbar & hotkeys:** Raises the toolbar ceiling to 12 icons and adds one-tap **Select all**, **Copy**, and **Paste** buttons plus 8 configurable text hotkey slots (with a 24-icon picker and export/import).
+- **Unlocked features & Group B opt-ins:** Enables **grammar check**, **dismissable suggestion chips**, and **Google Rambler** voice dictation choice by default, alongside opt-in patches for **Offline Translate**, **Emoji Kitchen Browse**, **Custom Sticker Tab**, **Smart Dictation** (with S3 fallback and Speech Enhancement unlock), server-backed **Writing Tools** (Rewrite styles), and **Pixel Theme Bundle**.
+- **Haptics, defaults & install options:** Unlocks modern haptic primitives and the in-app vibration strength slider everywhere, seeds sensible defaults, and installs side by side as `com.apex.google.android.inputmethod.latin` by default (or untick **Install as Gboard Clone** to keep `com.google.android.inputmethod.latin` for root mount / replacing stock Gboard).
 
 https://github.com/user-attachments/assets/d5935fc0-8527-466e-9bdc-1f4c60a52617
 
@@ -16,21 +15,20 @@ This is a [Morphe](https://github.com/MorpheApp) patch bundle for Gboard
 ## Install
 
 <p align="center">
-  <a href="https://morphe.software/add-source?github=JZ6/Flexboard" title="Add Flexboard as a patch source in Morphe">
-    <img src="docs/assets/add-to-morphe.svg" alt="Add Flexboard to Morphe" width="320"/>
+  <a href="https://morphe.software/add-source?github=ahmetxa/Apexboard" title="Add Apexboard as a patch source in Morphe">
+    <img src="docs/assets/add-to-morphe.svg" alt="Add Apexboard to Morphe" width="320"/>
   </a>
 </p>
 
 Or add the repository URL by hand as a patch source in Morphe:
-`https://github.com/JZ6/Flexboard`
+`https://github.com/ahmetxa/Apexboard`
 
-Patch Gboard from that source in Morphe and install the result. The patched build installs as a
-separate app rather than replacing the Gboard you already have, so once it is on the device:
+Patch Gboard from that source in Morphe and install the result. By default (**Install as Gboard Clone** enabled), the patched build installs as a separate app (`com.apex.google.android.inputmethod.latin`) rather than replacing the Gboard you already have, so once it is on the device:
 
 1. Enable the **Patched Gboard** in Android's on-screen keyboard settings.
 2. Switch to it with the keyboard picker.
 
-Both keyboards stay installed, so you can switch back whenever you like.
+Both keyboards stay installed, so you can switch back whenever you like. If you want to replace stock Gboard or use a root-mount setup under `com.google.android.inputmethod.latin`, untick **Install as Gboard Clone** before patching.
 
 ## Patches
 
@@ -77,10 +75,10 @@ installed.
 
 ## Swipe left to delete
 
-Flexboard does not add a gesture. Gboard already has one — swiping on the backspace key deletes the
+Apexboard does not add a gesture. Gboard already has one — swiping on the backspace key deletes the
 previous word — and everything about it, including dragging back to restore, works across the whole
 keyboard once started. The only thing keeping it to the backspace key is a single check on which key
-your finger landed on. Flexboard removes that check for the delete gesture, and leaves the spacebar
+your finger landed on. Apexboard removes that check for the delete gesture, and leaves the spacebar
 cursor-drag alone.
 
 So the feel, the thresholds and the restore behaviour are all Gboard's own.
@@ -94,14 +92,14 @@ It also changes two of Gboard's settings at startup, because the gesture cannot 
 
 Both are in Gboard's **Glide typing** screen, and because both are written on every start, both are
 **greyed out** while the gesture is on — otherwise changing either would appear to work and quietly
-revert at the next start. A non-selectable **Managed by Flexboard** note sits above the rows. To
+revert at the next start. A non-selectable **Managed by Apexboard** note sits above the rows. To
 restore glide typing, re-patch without Swipe Left to Delete, then turn glide typing back on.
 
-Removing Flexboard leaves glide typing off — tick it back on in Gboard's own settings.
+Removing Apexboard leaves glide typing off — tick it back on in Gboard's own settings.
 
 ## Settings
 
-Gboard's settings gain a **Flexboard** entry with one slider, hotkey editors and an About section.
+Gboard's settings gain an **Apexboard** entry with one slider, hotkey editors and an About section.
 The slider shapes the swipe-anywhere gesture; the backspace key keeps Gboard's own behaviour.
 
 | Setting | Default | What it does |
@@ -140,10 +138,10 @@ distance per word and is not capped, so it still deletes as many words as you dr
 
 That is deliberate. A one-word cap is right for a gesture you trigger by accident sometimes;
 it is wrong for the deliberate press-and-drag on backspace that people already have
-muscle memory for. Flexboard adds a gesture rather than replacing one.
+muscle memory for. Apexboard adds a gesture rather than replacing one.
 
 It works because Gboard keeps the key a gesture started on for the gesture's whole life, so the
-engine can still tell the two apart even though Flexboard widened the gate that used to distinguish
+engine can still tell the two apart even though Apexboard widened the gate that used to distinguish
 them. The derivation is in [`docs/motion-event-handlers.md`](docs/motion-event-handlers.md).
 
 Hold delay is the exception: it is decided before a gesture activates, and is shared. At the default
@@ -151,7 +149,7 @@ of 0 ms neither swipe has a hold.
 
 ### There is no on/off switch, and that is deliberate
 
-Flexboard used to carry a master switch, and a separate one for undo. Both are gone. **Untick the
+Apexboard used to carry a master switch, and a separate one for undo. Both are gone. **Untick the
 patch in Morphe instead** — that is the off switch.
 
 They were removed because of what they cost rather than what they did. Reading a preference from
@@ -163,7 +161,7 @@ values genuinely vary by thumb and screen; an on/off switch duplicates something
 does properly.
 
 **One consequence is user-visible: glide typing is off for as long as Swipe Left to Delete is applied.**
-A leftward drag across the letters is also a glide input, so the two cannot both be live. Flexboard
+A leftward drag across the letters is also a glide input, so the two cannot both be live. Apexboard
 forces glide typing off at every app start and greys out the two affected rows in Gboard's **Glide
 typing** screen, with a note saying what is doing it. Getting glide typing back means re-patching
 without Swipe Left to Delete.
@@ -196,7 +194,7 @@ or undo some other edit. Either way the key you swiped on is not typed.
 
 **It reaches only the word just corrected.** As soon as you type anything after the correction,
 even one letter, Gboard forgets it and the swipe has nothing to undo. Backspace's undo behaves the
-same way. Keeping Flexboard's own history of corrections to reach further back was considered, and
+same way. Keeping Apexboard's own history of corrections to reach further back was considered, and
 the native behaviour kept instead.
 
 The swipe has to be reasonably vertical, at least twice as far up as sideways, which keeps it apart
@@ -221,11 +219,11 @@ The labels are Gboard's own, so they are already translated wherever Gboard is. 
 Material's — the select-all marquee, and the familiar copy and paste marks. Gboard ships all three
 and draws none of them, because its text editing panel spells the actions out in words rather than
 using icons; that is why Select all first shipped borrowing an unrelated icon. These three use
-Gboard's own icons; the hotkeys below use a separate Flexboard icon pack.
+Gboard's own icons; the hotkeys below use a separate Apexboard icon pack.
 
 ## Toolbar hotkeys
 
-Eight more toolbar buttons, each typing a string you set under **Hotkeys** in Flexboard's settings —
+Eight more toolbar buttons, each typing a string you set under **Hotkeys** in Apexboard's settings —
 an email address, a signature, "brb", whatever you type often enough to resent typing.
 
 **A slot you have not filled in makes no button.** Fresh out of the box there are no hotkeys at all;
@@ -234,7 +232,7 @@ is rebuilt (for example after switching IMEs or restarting), since there is no m
 That is the on/off switch, and it is per-button.
 
 Each button is named by your own text, so they are easy to tell apart when you long-press to
-reorder the toolbar. On the bar itself there is only room for the icon. Flexboard bundles a picker
+reorder the toolbar. On the bar itself there is only room for the icon. Apexboard bundles a picker
 of 24 vector icons, including digits 0–9. The eight slot defaults are email, password, phone,
 post office, home pin, work, heart and star. A slot's settings row opens an editor with a text
 field and the icon picker, and shows the selected icon beside its text.
@@ -248,7 +246,7 @@ drop what you do not need.
 
 ## Bigger toolbar
 
-Gboard's toolbar holds five icons. Flexboard adds eleven of its own — eight hotkeys and three text
+Gboard's toolbar holds five icons. Apexboard adds eleven of its own — eight hotkeys and three text
 actions — and those eleven compete with the emoji, clipboard and settings buttons already there. So
 the bar is the limit on everything above, and this patch raises it to twelve.
 
@@ -300,7 +298,7 @@ the relevant Phenotype flags against runtime overrides.
 When Gboard's MDD `emoji_kitchen_mdd_data_file_group` (`emoji_kitchen.db`) is absent on a resigned
 build, `TenorContentFetcher` still serves live Emoji Kitchen stickers over HTTP, but its ready
 check hides the Browse button in the Emoji Kitchen carousel and its supported emoji keyword query
-fails with an empty set that would hide every emoji in Browse's picker bar. Flexboard keeps the
+fails with an empty set that would hide every emoji in Browse's picker bar. Apexboard keeps the
 Browse entry button enabled when the extension is available and skips applying the empty filter so
 the full emoji picker stays usable. Free-text Emoji Kitchen search and on-device SCAM/Gemma ranking
 still depend on server-delivered MDD or AICore assets and degrade cleanly without crashing. **Off
@@ -317,7 +315,7 @@ Receiving live theme broadcasts still requires the external
 `com.google.android.apps.pixel.customizationbundle` app to be installed and signed by a certificate
 accepted by the receiver's `signature|knownSigner` permission (`pixelbundle.RECEIVER`, which
 [Install as Gboard clone](#install-as-gboard-clone) renames to
-`dev.jz6.com.google.android.inputmethod.latin.pixelbundle.RECEIVER`); Flexboard leaves the manifest
+`com.apex.google.android.inputmethod.latin.pixelbundle.RECEIVER`); Apexboard leaves the manifest
 permission intact and does not force outbound `PixelBundleModule` gRPC calls. **Off by default.**
 
 ## Custom Sticker Tab
@@ -374,7 +372,7 @@ currently incompatible and degrades cleanly without crashing. **Off by default.*
 
 ## Enable Rambler
 
-Rambler is Gboard's agentic dictation option in **Voice** settings. Flexboard reveals the choice;
+Rambler is Gboard's agentic dictation option in **Voice** settings. Apexboard reveals the choice;
 it does not select it or give consent on your behalf. The feature uses a server and has its own
 quota. Choosing Rambler in Gboard is what switches it on.
 
@@ -400,16 +398,14 @@ old value once, if it is still 0.6; other values are left alone.
 
 ## Install as Gboard clone
 
-Renames the package so the patched build installs beside the official Gboard rather than replacing
-it. Both keyboards stay in the picker, which is why the install steps above end with enabling and
-choosing the new one.
+Renames the package to `com.apex.google.android.inputmethod.latin` so the patched build installs beside the official Gboard rather than replacing it. Both keyboards stay in the picker, which is why the install steps above end with enabling and choosing the new one.
 
-Untick it and the patched build replaces the Gboard you already have.
+Untick it and the patched build keeps `com.google.android.inputmethod.latin` so it replaces the Gboard you already have (or works with root-mount setups).
 
 ## Bypass Gboard signature
 
 Gboard hashes its own signing certificate and compares it against a list baked into the app. A
-patched build is re-signed, so the cold-start self-check fails. Flexboard skips that self-check's
+patched build is re-signed, so the cold-start self-check fails. Apexboard skips that self-check's
 failure branch; it leaves the check itself intact for other callers.
 
 The self-check gates no feature: that call site does nothing except check and throw if it fails.
@@ -446,6 +442,8 @@ behind all of the above.
 ## Licence and attribution
 
 GPL-3.0. See [`LICENSE`](LICENSE).
+
+Based on [JZ6/Flexboard](https://github.com/JZ6/Flexboard) (GPL-3.0), extended and maintained as Apexboard by [ahmetxa](https://github.com/ahmetxa).
 
 Built from the [Morphe patches template](https://github.com/morpheapp/morphe-patches-template).
 [`NOTICE`](NOTICE) carries Morphe's naming terms.

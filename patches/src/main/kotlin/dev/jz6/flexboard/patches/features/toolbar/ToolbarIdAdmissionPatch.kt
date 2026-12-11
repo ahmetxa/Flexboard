@@ -26,7 +26,7 @@ import dev.jz6.flexboard.patches.shared.basePatch
  * it). It runs whenever one of them is selected, and never on its own.
  */
 internal val toolbarIdAdmissionPatch = resourcePatch(
-    description = "Admit Flexboard's toolbar button ids natively, widening Gboard's own " +
+    description = "Admit Apexboard's toolbar button ids natively, widening Gboard's own " +
         "allowed-set array. No other change; reorder and persistence stay stock.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)

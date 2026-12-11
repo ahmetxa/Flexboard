@@ -115,7 +115,7 @@ public final class CrashRecorder {
     public static String describe(Thread thread, Throwable error) {
         StringWriter buffer = new StringWriter();
         PrintWriter writer = new PrintWriter(buffer);
-        writer.print("Flexboard crash report\nthread: ");
+        writer.print("Apexboard crash report\nthread: ");
         writer.println(thread == null ? "?" : thread.getName());
         if (error == null) {
             writer.println("(no exception)");
@@ -155,7 +155,7 @@ public final class CrashRecorder {
             if (!(service instanceof ClipboardManager)) {
                 return false;
             }
-            ((ClipboardManager) service).setPrimaryClip(ClipData.newPlainText("Flexboard crash", report));
+            ((ClipboardManager) service).setPrimaryClip(ClipData.newPlainText("Apexboard crash", report));
             return prefs.edit().remove(KEY).commit();
         } catch (Throwable oops) {
             return false;

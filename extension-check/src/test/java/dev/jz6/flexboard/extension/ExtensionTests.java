@@ -444,8 +444,8 @@ public final class ExtensionTests {
 
     private static void resourceLookupPrefersRuntimePackage() {
         FakeContext context = new FakeContext()
-            .withPackageName("dev.jz6.com.google.android.inputmethod.latin")
-            .withIdentifier("dev.jz6.com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170001)
+            .withPackageName("com.apex.google.android.inputmethod.latin")
+            .withIdentifier("com.apex.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170001)
             .withIdentifier("com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170002);
         equal("runtime package wins when both exist",
             "0x7f170001", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
@@ -453,7 +453,7 @@ public final class ExtensionTests {
 
     private static void resourceLookupFallsBackToStockPackage() {
         FakeContext context = new FakeContext()
-            .withPackageName("dev.jz6.com.google.android.inputmethod.latin")
+            .withPackageName("com.apex.google.android.inputmethod.latin")
             .withIdentifier("com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f170002);
         equal("cloned runtime package falls back to stock resource table",
             "0x7f170002", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
@@ -462,7 +462,7 @@ public final class ExtensionTests {
     private static void resourceLookupFallsBackToPatchedPackage() {
         FakeContext context = new FakeContext()
             .withPackageName("com.google.android.inputmethod.latin")
-            .withIdentifier("dev.jz6.com.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f17124d);
+            .withIdentifier("com.apex.google.android.inputmethod.latin", "xml", "flexboard_settings", 0x7f17124d);
         equal("stock runtime package (root mount) falls back to patched resource table",
             "0x7f17124d", "0x" + Integer.toHexString(ResourceIds.byName(context, "xml", "flexboard_settings")));
     }

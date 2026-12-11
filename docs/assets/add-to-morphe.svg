@@ -1,6 +1,6 @@
 <svg width="320" height="56" viewBox="0 0 320 56"
     xmlns="http://www.w3.org/2000/svg"
-    role="img" aria-label="Add Flexboard to Morphe">
+    role="img" aria-label="Add Apexboard to Morphe">
 
     <!-- Morphe's brand gradient, taken from its own logo and download button:
          #1E5AA8 is the light-theme accent, #00AFAE the dark-theme one. -->
@@ -35,6 +35,6 @@
         font-weight="600"
         text-anchor="middle"
         font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Ubuntu,sans-serif">
-        Add Flexboard to Morphe
+        Add Apexboard to Morphe
     </text>
 </svg>

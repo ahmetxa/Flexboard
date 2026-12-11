@@ -69,7 +69,9 @@ private fun Document.renameGboardPackage() {
         .flatMap { element -> element.attributes.attrs() }
         .toList()
 
-    val doublePrefixed = attributes.firstOrNull { DOUBLE_PREFIX in it.value }
+    val doublePrefixed = DOUBLE_PREFIX?.let { prefix ->
+        attributes.firstOrNull { prefix in it.value }
+    }
     check(doublePrefixed == null) {
         "Double-prefixed package value at ${doublePrefixed?.name}: ${doublePrefixed?.value}"
     }
@@ -154,9 +156,13 @@ private val KEEP_ORIGINAL = listOf(
     androidMapping("meta-data", "name", "com.google.android.gms.phenotype.registration.xml:$GBOARD_PACKAGE_NAME"),
 )
 
-/** Derived rather than written out, so it cannot drift from the rename itself. */
-private val DOUBLE_PREFIX =
-    GBOARD_PATCHED_PACKAGE_NAME.replace(GBOARD_PACKAGE_NAME, GBOARD_PATCHED_PACKAGE_NAME)
+/** Derived rather than written out, so it cannot drift from the rename itself; null when the renamed package does not contain the original as a substring. */
+private val DOUBLE_PREFIX: String? =
+    if (GBOARD_PACKAGE_NAME in GBOARD_PATCHED_PACKAGE_NAME) {
+        GBOARD_PATCHED_PACKAGE_NAME.replace(GBOARD_PACKAGE_NAME, GBOARD_PATCHED_PACKAGE_NAME)
+    } else {
+        null
+    }
 
 /**
  * Android attributes appear either namespaced or as a literal `android:` prefix depending on how

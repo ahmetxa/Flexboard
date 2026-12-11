@@ -108,7 +108,7 @@ import dev.jz6.flexboard.patches.shared.toDescriptor
 val biggerToolbarPatch = bytecodePatch(
     name = "Bigger Toolbar",
     description = "Raises how many icons Gboard's toolbar can hold — five on a stock build — " +
-        "to $TOOLBAR_CAPACITY, so Flexboard's hotkeys and text action buttons fit alongside " +
+        "to $TOOLBAR_CAPACITY, so Apexboard's hotkeys and text action buttons fit alongside " +
         "Gboard's own. How many actually show stays yours, set by dragging them in Gboard's " +
         "toolbar settings. Force-stop Gboard afterwards: a cached keyboard view can go on " +
         "showing the old capacity.",

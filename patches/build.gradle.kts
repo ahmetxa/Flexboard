@@ -5,14 +5,14 @@ patches {
     // a new bundle is published. A distinct name is also required rather than preferred: see the
     // project name restriction in NOTICE.
     about {
-        name = "Flexboard"
-        description = "Swipe to delete and undo, configurable toolbar hotkeys, one-tap " +
-            "select all, copy and paste, a bigger toolbar to fit them on, and a few of " +
-            "Gboard's own settings unlocked."
-        source = "https://github.com/JZ6/Flexboard"
-        author = "JZ6"
-        contact = "https://github.com/JZ6/Flexboard/issues"
-        website = "https://github.com/JZ6/Flexboard"
+        name = "Apexboard"
+        description = "Swipe to delete, undo and revert autocorrect, configurable toolbar " +
+            "hotkeys and one-tap text actions on a 12-icon toolbar, unlocked dictation, " +
+            "writing, translation and expression features, and haptic tuning for Gboard."
+        source = "https://github.com/ahmetxa/Apexboard"
+        author = "ahmetxa (based on JZ6/Flexboard)"
+        contact = "https://github.com/ahmetxa/Apexboard/issues"
+        website = "https://github.com/ahmetxa/Apexboard"
         license = "GPLv3"
     }
 }

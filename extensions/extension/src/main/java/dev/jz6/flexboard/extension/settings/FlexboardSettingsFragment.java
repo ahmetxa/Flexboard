@@ -83,8 +83,8 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
     private static final String HOTKEY_IMPORT_KEY = "flexboard_hotkey_paste";
 
     /** Held against Constants.kt and build.gradle.kts by check_shared_constants. */
-    private static final String SOURCE_URL = "https://github.com/JZ6/Flexboard";
-    private static final String SOURCE_URL_SHORT = "github.com/JZ6/Flexboard";
+    private static final String SOURCE_URL = "https://github.com/ahmetxa/Apexboard";
+    private static final String SOURCE_URL_SHORT = "github.com/ahmetxa/Apexboard";
 
     public FlexboardSettingsFragment() {}
 
@@ -589,7 +589,7 @@ public final class FlexboardSettingsFragment extends CommonPreferenceFragment {
             field.setPadding(padding, padding, padding, padding);
             content = field;
         }
-        field.setHint("Paste a Flexboard export here");
+        field.setHint("Paste an Apexboard export here");
         new AlertDialog.Builder(ui)
             .setTitle("Import hotkeys")
             .setView(content)

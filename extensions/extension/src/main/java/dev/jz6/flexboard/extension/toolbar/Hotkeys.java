@@ -308,7 +308,7 @@ public final class Hotkeys {
             return "no clipboard service";
         }
         String blob = serialize(context);
-        clipboard.setPrimaryClip(ClipData.newPlainText("Flexboard hotkeys", blob));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Apexboard hotkeys", blob));
         int occupied = countOccupied(context);
         return occupied == 0 ? "copied (no slots set)" : "copied " + occupied + " slots";
     }
@@ -329,7 +329,7 @@ public final class Hotkeys {
         }
         CharSequence text = clip.getItemAt(0).getText();
         if (text == null || !hasBlobHeader(text.toString())) {
-            return "clipboard does not hold a Flexboard export";
+            return "clipboard does not hold an Apexboard export";
         }
         return importFromText(context, text.toString());
     }
@@ -345,7 +345,7 @@ public final class Hotkeys {
             return "nothing to apply";
         }
         if (!hasBlobHeader(blob)) {
-            return "not a Flexboard export";
+            return "not an Apexboard export";
         }
         int[] outcome = applyBlob(context, blob);
         if (outcome == null) {

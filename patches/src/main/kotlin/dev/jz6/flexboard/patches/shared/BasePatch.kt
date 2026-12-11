@@ -19,7 +19,7 @@ import app.morphe.patcher.patch.bytecodePatch
  * foundation import a leaf was the wrong way round.
  */
 internal val basePatch = bytecodePatch(
-    description = "Merges the extension, publishes the IME service, and adds the Flexboard " +
+    description = "Merges the extension, publishes the IME service, and adds the Apexboard " +
         "settings entry to Gboard.",
 ) {
     extendWith("extensions/extension.mpe")

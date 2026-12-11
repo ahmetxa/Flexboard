@@ -14,13 +14,13 @@ internal object Constants {
      * a settings screen pointing somewhere the bundle metadata does not is worse than either
      * alone.
      */
-    const val SOURCE_URL = "https://github.com/JZ6/Flexboard"
+    const val SOURCE_URL = "https://github.com/ahmetxa/Apexboard"
 
     /** The same link without its scheme. Shown, not followed -- a summary row is not a browser. */
-    const val SOURCE_URL_SHORT = "github.com/JZ6/Flexboard"
+    const val SOURCE_URL_SHORT = "github.com/ahmetxa/Apexboard"
 
     /** Renaming to this is what lets a patched build sit alongside the official Gboard. */
-    const val GBOARD_PATCHED_PACKAGE_NAME = "dev.jz6.com.google.android.inputmethod.latin"
+    const val GBOARD_PATCHED_PACKAGE_NAME = "com.apex.google.android.inputmethod.latin"
 
     /**
      * Flexboard's settings screen: the fragment class carried in the extension DEX, named by the

@@ -20,7 +20,7 @@
   attribute under the res/android namespace the same way.
 -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    android:title="Flexboard">
+    android:title="Apexboard">
 
     <!--
       A scratch field, above the sections because it applies to all of them: every patch in this
@@ -137,7 +137,7 @@
             android:persistent="false"
             android:selectable="false"
             android:summary="Built for Gboard @GBOARD_TARGET@"
-            android:title="Flexboard @FLEXBOARD_VERSION@" />
+            android:title="Apexboard @FLEXBOARD_VERSION@" />
 
         <!--
           Tappable, unlike the row above it. Click dispatch reaches

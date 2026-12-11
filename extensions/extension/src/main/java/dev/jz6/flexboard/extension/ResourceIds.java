@@ -5,7 +5,7 @@ import android.content.Context;
 /**
  * Resource lookups by name, done so they survive the package rename.
  *
- * <p>Everything Flexboard adds to the APK — the settings screen XML, the whole icon pack — is
+ * <p>Everything Apexboard adds to the APK — the settings screen XML, the whole icon pack — is
  * addressed by <em>name</em> at runtime rather than by a baked id, because aapt2 assigns those
  * ids during patching and they would not survive a rebuild on a different machine. That makes
  * {@code Resources#getIdentifier} load-bearing, and its third argument is the problem.
@@ -14,11 +14,11 @@ import android.content.Context;
  * package name, not the application's. Those can diverge in either direction:
  * <ul>
  *   <li>{@code installAsGboardClonePatch} ships on by default and rewrites the manifest package to
- *       {@code dev.jz6.com.google.android.inputmethod.latin}, while an unrewritten
+ *       {@code com.apex.google.android.inputmethod.latin}, while an unrewritten
  *       {@code resources.arsc} keeps {@code com.google.android.inputmethod.latin};</li>
  *   <li>conversely, a root-mounted or split-APK install running under
  *       {@code com.google.android.inputmethod.latin} may carry a patched {@code resources.arsc}
- *       whose package name was rewritten to {@code dev.jz6.com.google.android.inputmethod.latin}.</li>
+ *       whose package name was rewritten to {@code com.apex.google.android.inputmethod.latin}.</li>
  * </ul>
  * Passing only {@code context.getPackageName()} misses whichever table carries the other name and
  * returns 0 — which as a resource id means a blank settings screen and an icon pack that resolves
@@ -40,7 +40,7 @@ public final class ResourceIds {
      * checker holds the two together. Used when {@code resources.arsc} carries the cloned package
      * while the process runs under {@link #STOCK_PACKAGE_NAME} (e.g. root mount).
      */
-    private static final String PATCHED_PACKAGE_NAME = "dev.jz6.com.google.android.inputmethod.latin";
+    private static final String PATCHED_PACKAGE_NAME = "com.apex.google.android.inputmethod.latin";
 
     private ResourceIds() {}
 

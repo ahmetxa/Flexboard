@@ -46,7 +46,7 @@ import org.w3c.dom.Element
  * own work and stay idempotent when a bundle is applied over an already-patched APK.
  */
 internal val glideTypingRowPatch = resourcePatch(
-    description = "Greys out the Gboard glide settings that Flexboard writes for itself, and " +
+    description = "Greys out the Gboard glide settings that Apexboard writes for itself, and " +
         "explains what is doing it.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
@@ -69,11 +69,11 @@ private const val PREFERENCE_TAG = "Preference"
  * rows below it have a stated cause, and so this patch can recognise its own work.
  */
 private const val NOTE_KEY = "flexboard_glide_note"
-private const val NOTE_TITLE = "Managed by Flexboard"
+private const val NOTE_TITLE = "Managed by Apexboard"
 private const val NOTE_SUMMARY =
     "Swipe-anywhere-to-delete needs Glide delete on and glide typing off, so it sets both and " +
         "the two settings below are locked. To use glide typing again, re-patch Gboard without " +
-        "Flexboard's Swipe Left to Delete."
+        "Apexboard's Swipe Left to Delete."
 
 /** Glide typing, Glide trail, Glide delete, Glide cursor control. */
 private const val GESTURE_ROW_COUNT = 4
